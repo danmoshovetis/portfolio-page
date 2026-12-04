@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+RectAreaLightUniformsLib.init();
 import { CONFIG } from './config.js';
 import * as T from './textures.js';
 
@@ -801,31 +803,25 @@ const SURFACES = {};
   bs.position.set(BX, 0, bz);
   scene.add(bs);
 
-  // Small table lamp on top of the bookshelf: warm fill light for the left side.
+  // Warm LED strips under the front edge of each shelf (and under the top), lighting each
+  // compartment from above. RectAreaLights face straight down; one soft point light in front
+  // carries the glow out into the left side of the room.
   {
-    const brass = new THREE.MeshStandardMaterial({ color: 0xb08a4a, metalness: 0.85, roughness: 0.3 });
-    const lamp = new THREE.Group();
-    const base = mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.02, 32), brass);
-    base.position.y = 0.01;
-    const stem = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.15, 12), brass);
-    stem.position.y = 0.095;
-    const shade = mesh(
-      new THREE.CylinderGeometry(0.065, 0.085, 0.11, 40, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0xf1e3c8, emissive: 0xffc98f, emissiveIntensity: 0.75, roughness: 0.9, side: THREE.DoubleSide })
-    );
-    shade.position.y = 0.2;
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe4b5 }));
-    bulb.position.y = 0.19;
-    lamp.add(base, stem, shade, bulb);
-    lamp.position.set(BX + 0.02, BH, bz + 0.02);
-    scene.add(lamp);
-    const glow = new THREE.PointLight(0xffc48a, 2.4, 3.6, 2);
-    glow.position.set(BX + 0.02, BH + 0.19, bz + 0.02);
-    scene.add(glow);
-    // softer pool of light spilling down the front of the shelf and onto the floor
-    const spill = new THREE.PointLight(0xffb978, 0.8, 2.2, 2);
-    spill.position.set(BX + 0.05, BH - 0.25, bz + 0.25);
-    scene.add(spill);
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0xffd9a6 });
+    const stripW = BW - 2 * PT - 0.02;
+    const undersides = [...levels.slice(1), BH - PT];
+    for (const uy of undersides) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(stripW, 0.003, 0.008), ledMat);
+      strip.position.set(0, uy - 0.002, BD / 2 - 0.02);
+      bs.add(strip);
+      const area = new THREE.RectAreaLight(0xffc98f, 7, stripW, 0.012);
+      area.position.set(0, uy - 0.004, BD / 2 - 0.02);
+      area.rotation.x = -Math.PI / 2;
+      bs.add(area);
+    }
+    const fillL = new THREE.PointLight(0xffc48a, 1.1, 2.6, 2);
+    fillL.position.set(BX + 0.12, 0.95, bz + 0.4);
+    scene.add(fillL);
   }
 }
 
