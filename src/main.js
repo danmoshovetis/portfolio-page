@@ -172,7 +172,7 @@ const backBox = (w, h) => box(w, h, 0.04, mat.plastic, 0.01);
 
 // Curved 34" ultrawide (21:9, 1500R). Built from cylinder segments; we look at the inside face.
 function makeUltrawide(key, texture) {
-  const W = 0.8, H = 0.335, R = 1.5, L = W / R;
+  const W = 0.884, H = 0.37, R = 1.5, L = W / R;
   const g = new THREE.Group();
   const seg = (r, h, l) => new THREE.CylinderGeometry(r, r, h, 64, 1, true, Math.PI - l / 2, l);
   texture.wrapS = THREE.RepeatWrapping;
@@ -201,14 +201,14 @@ function makeUltrawide(key, texture) {
     end.rotation.y = th;
     g.add(end);
   }
-  const hump = backBox(0.22, 0.16);
+  const hump = backBox(0.24, 0.17);
   hump.position.z = -0.05;
   g.add(screen, frame, shell, hump);
-  g.position.set(-0.3, DESK_Y + 0.33, -0.53);
+  g.position.set(-0.345, DESK_Y + 0.345, -0.53);
   g.rotation.y = 0.1;
   scene.add(g);
   tagHot(g, key);
-  monitors[key] = { group: g, screen, screenMat, w: 0.79, h: H, center: () => g.getWorldPosition(new V3()), normal: () => new V3(0, 0, 1).applyQuaternion(g.quaternion), hump };
+  monitors[key] = { group: g, screen, screenMat, w: 0.87, h: H, center: () => g.getWorldPosition(new V3()), normal: () => new V3(0, 0, 1).applyQuaternion(g.quaternion), hump };
 }
 
 // 27" flat 16:9 with a thin bezel and a chin.
@@ -260,7 +260,7 @@ for (const k in monitors) {
   const poleTop = base.clone().setY(DESK_Y + 0.26);
   beam(base, poleTop, 0.017);
   scene.updateMatrixWorld(true);
-  for (const [key, elbow] of [['github', new V3(-0.16, DESK_Y + 0.27, -0.74)], ['linkedin', new V3(0.28, DESK_Y + 0.27, -0.73)]]) {
+  for (const [key, elbow] of [['github', new V3(-0.2, DESK_Y + 0.27, -0.74)], ['linkedin', new V3(0.28, DESK_Y + 0.27, -0.73)]]) {
     const mount = monitors[key].hump.getWorldPosition(new V3());
     const back = mount.clone().add(new V3(0, 0, -0.05).applyQuaternion(monitors[key].group.quaternion));
     beam(poleTop, elbow, 0.014);
@@ -467,7 +467,7 @@ let pcFan = null;
   rail.position.set(0, 0.12, 0.16);
   table.add(rail);
   table.position.set(1.1, 0, -0.55);
-  table.rotation.y = 0.5;
+  table.rotation.y = 0;
   scene.add(table);
 
   // Case, matched to the photos: all white. Local axes: x = width (left glass side at -x,
@@ -999,7 +999,7 @@ renderer.setAnimationLoop(() => {
     }
   }
 
-  const amt = mode === 'desk' && !reduceMotion ? 1 : 0;
+  const amt = 0; // no head movement; hover effects only
   parallax.lerp(new THREE.Vector2(pointerN.x * 0.05 * amt, pointerN.y * 0.025 * amt), 1 - Math.exp(-dt * 3));
   camera.position.copy(view.pos);
   camera.position.x += parallax.x;
