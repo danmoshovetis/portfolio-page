@@ -36,7 +36,7 @@ class Rule(Flowable):
 
 
 def section(title, width):
-    return [Spacer(1, 7), Paragraph(title, S["h"]), Spacer(1, 1), Rule(width), Spacer(1, 6)]
+    return [Spacer(1, 5), Paragraph(title, S["h"]), Spacer(1, 1), Rule(width), Spacer(1, 5)]
 
 
 def two_col(left, right, width, lstyle="b", rstyle="tr"):
@@ -63,7 +63,7 @@ def project(name, tech, role_line, items, width):
 
 def build():
     doc = SimpleDocTemplate(OUT, pagesize=letter, leftMargin=0.6 * inch, rightMargin=0.6 * inch,
-                            topMargin=0.5 * inch, bottomMargin=0.5 * inch,
+                            topMargin=0.4 * inch, bottomMargin=0.4 * inch,
                             title="Daniel Moshovetis - Resume", author="Daniel Moshovetis")
     W = doc.width
     st = []
@@ -80,10 +80,12 @@ def build():
 
     st += section("Experience", W)
     st += role("Robotics Application Engineer", "Sep 2025 – Present", "Symbotic", "Wilmington, MA", [
-        "Develop the Next.js teleoperations web application that operators use to remotely recover autonomous robots "
-        "at customer sites, replacing the legacy Python tool.",
-        "Build Tableau dashboards on Snowflake (SQL) that track teleoperation performance and storage-structure health "
-        "for company leadership and customers.",
+        "Support the Next.js teleoperations web app that 50+ operators use around the clock to remotely recover about "
+        "2,800 robots a day across 30+ US and Mexico sites, each one avoiding a level shutdown for a manual extraction.",
+        "Fixed remaining gaps and tested the app end to end for the cutover from the legacy containerized Python tool; "
+        "own the teleoperation control UI for a new dual-payload robot.",
+        "Built 12 daily-refreshed Tableau dashboards on Snowflake (SQL) across 30+ sites for the teleoperations team, "
+        "leadership and our largest customer; one replaced an hourly manual suspect-case tally (about 4–8 operator-hours a day).",
     ], W)
     st += role("Software Engineer Intern", "Aug 2024 – Mar 2025", "Limbitless Solutions Inc", "Orlando, FL", [
         "Built and deployed a full-stack room reservation system used by 60+ employees to schedule meetings across three "
