@@ -49,6 +49,40 @@ for (const r of top) {
   });
 }
 
+// Contribution calendar (the green squares on the profile). Includes private contributions
+// as anonymous counts when "Include private contributions on my profile" is on.
+// GraphQL first (needs a token, which the workflow provides); HTML fallback without a token.
+async function contributionCalendar() {
+  if (TOKEN) {
+    const q = `query { user(login: "${LOGIN}") { contributionsCollection { contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } } } } }`;
+    const r = await fetch(API + '/graphql', { method: 'POST', headers, body: JSON.stringify({ query: q }) });
+    if (r.ok) {
+      const cal = (await r.json()).data?.user?.contributionsCollection?.contributionCalendar;
+      if (cal) {
+        const days = {};
+        for (const w of cal.weeks) for (const d of w.contributionDays) if (d.contributionCount) days[d.date] = d.contributionCount;
+        return { total: cal.totalContributions, days, source: 'graphql' };
+      }
+    }
+  }
+  const html = await (await fetch(`https://github.com/users/${LOGIN}/contributions`, { headers: { 'User-Agent': 'portfolio-page' } })).text();
+  const idToDate = {};
+  for (const m of html.matchAll(/data-date="(\d{4}-\d{2}-\d{2})"[^>]*?id="([^"]+)"|id="([^"]+)"[^>]*?data-date="(\d{4}-\d{2}-\d{2})"/g)) {
+    idToDate[m[2] || m[3]] = m[1] || m[4];
+  }
+  const days = {};
+  let total = 0;
+  for (const m of html.matchAll(/<tool-tip[^>]*for="([^"]+)"[^>]*>([^<]*)<\/tool-tip>/g)) {
+    const date = idToDate[m[1]];
+    const n = parseInt(m[2], 10);
+    if (date && n > 0) { days[date] = n; total += n; }
+  }
+  return { total, days, source: 'html' };
+}
+
+let contributions = null;
+try { contributions = await contributionCalendar(); } catch (e) { console.warn('contribution calendar failed:', e.message); }
+
 let events = [];
 for (let page = 1; page <= 3; page++) {
   try {
@@ -74,9 +108,12 @@ const data = {
   },
   repos: out,
   languages: Object.entries(langBytes).map(([name, bytes]) => ({ name, bytes })).sort((a, b) => b.bytes - a.bytes),
-  activity: activityFromEvents(events),
+  // Prefer the contribution calendar; fall back to counting public events.
+  activity: contributions ? contributions.days : activityFromEvents(events),
+  contributions: contributions ? { total: contributions.total, source: contributions.source } : null,
+  order: out.map((r) => r.name),
 };
 
 await mkdir('data', { recursive: true });
 await writeFile('data/github.json', JSON.stringify(data, null, 2) + '\n');
-console.log(`Wrote data/github.json: ${out.length} repos, ${events.length} events`);
+console.log(`Wrote data/github.json: ${out.length} repos, ${contributions ? contributions.total + ' contributions (' + contributions.source + ')' : events.length + ' events'}`);

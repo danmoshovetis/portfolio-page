@@ -84,6 +84,22 @@ export class GitHubScreen {
     try {
       this.data = await this.loadLive();
       this.source = 'live';
+      // The contribution calendar (incl. private contributions) and pinned order need a token,
+      // so they come from the nightly snapshot even when everything else is live.
+      try {
+        const r = await fetch('data/github.json', { cache: 'no-cache' });
+        if (r.ok) {
+          const snap = await r.json();
+          if (snap.contributions) {
+            this.data.activity = snap.activity;
+            this.data.contributions = snap.contributions;
+          }
+          if (snap.order?.length) {
+            const rank = (n) => { const i = snap.order.indexOf(n); return i === -1 ? 999 : i; };
+            this.data.repos.sort((a, b) => rank(a.name) - rank(b.name));
+          }
+        }
+      } catch {}
     } catch {
       try {
         const r = await fetch('data/github.json', { cache: 'no-cache' });
@@ -354,13 +370,18 @@ export class GitHubScreen {
 
   drawActivity(x, y, w) {
     const g = this.g;
-    this.text('Recent public activity', x, y + 16, '600 20px Inter, system-ui, sans-serif', C.ink);
-    const weeks = 26, cell = 18, gp = 4;
+    const cal = this.data?.contributions;
+    this.text(cal ? 'Contributions' : 'Recent public activity', x, y + 16, '600 20px Inter, system-ui, sans-serif', C.ink);
+    const weeks = cal ? 53 : 26;
+    const cell = cal ? 11 : 18, gp = cal ? 3 : 4;
     const act = this.data?.activity || {};
     const today = new Date();
     const start = new Date(today);
     start.setDate(start.getDate() - (weeks * 7 - 1) - today.getDay());
-    const max = Math.max(1, ...Object.values(act));
+    // GitHub-style levels: quartiles of the non-zero days
+    const vals = Object.values(act).filter((v) => v > 0).sort((a, b) => a - b);
+    const q = (p) => vals.length ? vals[Math.min(vals.length - 1, Math.floor(p * vals.length))] : 1;
+    const cuts = [q(0.25), q(0.5), q(0.75)];
     let total = 0;
     for (let wk = 0; wk < weeks; wk++) {
       for (let d = 0; d < 7; d++) {
@@ -370,13 +391,13 @@ export class GitHubScreen {
         const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
         const n = act[key] || 0;
         total += n;
-        const lvl = n === 0 ? 0 : Math.min(4, Math.ceil((n / max) * 4));
+        const lvl = n === 0 ? 0 : n <= cuts[0] ? 1 : n <= cuts[1] ? 2 : n <= cuts[2] ? 3 : 4;
         g.fillStyle = ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'][lvl];
-        this.rr(x + wk * (cell + gp), y + 36 + d * (cell + gp), cell, cell, 4);
+        this.rr(x + wk * (cell + gp), y + 36 + d * (cell + gp), cell, cell, cal ? 2.5 : 4);
         g.fill();
       }
     }
-    const note = this.data ? `${total} public events in the last ${weeks} weeks` : '';
+    const note = !this.data ? '' : cal ? `${cal.total} contributions in the last year` : `${total} public events in the last ${weeks} weeks`;
     this.text(note, x, y + 36 + 7 * (cell + gp) + 20, '400 15px Inter, system-ui, sans-serif', C.muted);
   }
 
