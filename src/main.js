@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { CONFIG } from './config.js';
 import * as T from './textures.js';
 import { GitHubScreen } from './github-screen.js';
+import { LinkedInScreen } from './linkedin-screen.js';
 
 const $ = (id) => document.getElementById(id);
 const V3 = THREE.Vector3;
@@ -236,7 +237,11 @@ function makeFlat(key, texture) {
 const gh = new GitHubScreen(CONFIG);
 gh.load();
 makeUltrawide('github', gh.texture);
-makeFlat('linkedin', T.linkedinScreen(CONFIG));
+const li = new LinkedInScreen(CONFIG);
+li.load();
+makeFlat('linkedin', li.texture);
+// Monitors whose screens are interactive apps once you lean in.
+const SCREENS = { github: gh, linkedin: li };
 
 for (const k in monitors) {
   const light = new THREE.PointLight(k === 'github' ? 0x6f8cff : 0xdfe8ff, 0.7, 1.4, 2);
@@ -1007,7 +1012,7 @@ const ui = {
 const PANELS = {
   github: () => ({ title: 'GitHub', sub: 'Click a repository on the screen to read its README. Scroll to read more.', href: CONFIG.github.url, cta: 'Open GitHub' }),
   linkedin: () => CONFIG.linkedin.url
-    ? { title: 'LinkedIn', sub: CONFIG.linkedin.url.replace('https://', '').replace('www.', ''), href: CONFIG.linkedin.url, cta: 'Open LinkedIn' }
+    ? { title: 'LinkedIn', sub: 'Scroll the screen to read. Expand the skills list at the bottom.', href: CONFIG.linkedin.url, cta: 'Open LinkedIn' }
     : { title: 'LinkedIn', sub: 'Add your profile URL to linkedin.url in src/config.js.' },
   resume: () => CONFIG.resume.pdf
     ? { title: 'Résumé', sub: 'Picked up from the desk.', href: CONFIG.resume.pdf, cta: 'Open PDF' }
@@ -1143,10 +1148,8 @@ function goBack(then) {
     if (then) then();
   };
   if (was === 'github' || was === 'linkedin') {
-    if (was === 'github') {
-      gh.reset();
-      el.style.cursor = 'default';
-    }
+    SCREENS[was].reset();
+    el.style.cursor = 'default';
     tweenView(HOME.pos.clone(), HOME.look.clone(), 1.0, finish);
   } else if (was === 'resume') {
     const start = sheet.position.clone();
@@ -1189,11 +1192,11 @@ function pick(e) {
 }
 
 const el = renderer.domElement;
-function ghPoint(e) {
+function screenPoint(e, key) {
   pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(pointer, camera);
-  const hit = ray.intersectObject(monitors.github.screen, false)[0];
-  return hit && hit.uv ? gh.toCanvas(hit.uv) : null;
+  const hit = ray.intersectObject(monitors[key].screen, false)[0];
+  return hit && hit.uv ? SCREENS[key].toCanvas(hit.uv) : null;
 }
 function openUrl(href) {
   const a = document.createElement('a');
@@ -1218,8 +1221,8 @@ el.addEventListener('pointermove', (e) => {
     inspect.pitch = THREE.MathUtils.clamp(inspect.pitch + inspect.vp, -1.1, 1.1);
     return;
   }
-  if (mode === 'github' && !busy) {
-    el.style.cursor = gh.hover(ghPoint(e)) ? 'pointer' : 'default';
+  if (SCREENS[mode] && !busy) {
+    el.style.cursor = SCREENS[mode].hover(screenPoint(e, mode)) ? 'pointer' : 'default';
     return;
   }
   if (mode !== 'desk' || busy || e.pointerType === 'touch') return;
@@ -1244,15 +1247,12 @@ el.addEventListener('pointerup', (e) => {
   const key = pick(e);
   if (mode === 'desk') {
     if (key) goTo(key);
-  } else if (mode === 'github') {
-    const pt = ghPoint(e);
+  } else if (SCREENS[mode]) {
+    const pt = screenPoint(e, mode);
     if (pt) {
-      const act = gh.click(pt);
+      const act = SCREENS[mode].click(pt);
       if (act && act.url) openUrl(act.url);
     } else if (key !== mode) goBack();
-  } else if (mode === 'linkedin') {
-    if (key === mode && !ui.link.hidden) ui.link.click();
-    else if (key !== mode) goBack();
   } else if (key !== mode) goBack();
 });
 el.addEventListener('pointerleave', () => {
@@ -1261,9 +1261,9 @@ el.addEventListener('pointerleave', () => {
   pointerN.set(0, 0);
 });
 el.addEventListener('wheel', (e) => {
-  if (mode === 'github' && !busy) {
+  if (SCREENS[mode] && !busy) {
     e.preventDefault();
-    gh.scroll(e.deltaY);
+    SCREENS[mode].scroll(e.deltaY);
     return;
   }
   if (!INSPECTABLE[mode] || busy) return;

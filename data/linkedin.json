@@ -1,0 +1,113 @@
+{
+  "_note": "Hand-maintained from the public LinkedIn profile (LinkedIn has no profile API). Dates are YYYY-MM; end null = Present.",
+  "profile": {
+    "name": "Daniel Moshovetis",
+    "pronouns": "He/Him",
+    "verified": true,
+    "headline": "Robotics Applications Engineer @ Symbotic",
+    "location": "Wilmington, Massachusetts, United States",
+    "connections": 274,
+    "url": "https://www.linkedin.com/in/dan-mosh/",
+    "photo": "assets/linkedin-photo.jpg",
+    "banner": "assets/linkedin-banner.jpg",
+    "highlights": [
+      { "name": "Symbotic", "logo": "symbotic" },
+      { "name": "University of Central Florida", "logo": "ucf" }
+    ]
+  },
+  "experience": [
+    {
+      "title": "Robotics Applications Engineer",
+      "org": "Symbotic",
+      "type": "Full-time",
+      "start": "2025-09",
+      "end": null,
+      "location": "Wilmington, Massachusetts, United States",
+      "mode": "Hybrid",
+      "logo": "symbotic",
+      "bullets": [],
+      "skills": "GUI development, Robotics and +6 skills"
+    },
+    {
+      "title": "Software Engineer Intern",
+      "org": "Limbitless Solutions",
+      "type": "Internship",
+      "start": "2024-08",
+      "end": "2025-03",
+      "location": "Orlando, Florida, United States",
+      "mode": "On-site",
+      "logo": "limbitless",
+      "bullets": [
+        "Designed and built full stack applications for internal use, supporting mission goals.",
+        "Assisted in debugging and restructuring internal tools to improve efficiency"
+      ],
+      "truncated": true,
+      "skills": "Dart, Flutter and +5 skills"
+    },
+    {
+      "title": "Systems Software TA",
+      "org": "University of Central Florida",
+      "type": "Part-time",
+      "start": "2023-01",
+      "end": "2024-08",
+      "location": "Orlando, Florida, United States",
+      "mode": "Remote",
+      "logo": "ucf",
+      "bullets": [
+        "Assisted in assessing and grading exams and assignments to ensure academic integrity and student progress.",
+        "Facilitated seamless communication between students and professors to enhance the learning"
+      ],
+      "truncated": true,
+      "skills": "Communication and Eustis"
+    },
+    {
+      "title": "KSC - Digital Transformation Intern",
+      "org": "NASA - National Aeronautics and Space Administration",
+      "type": "Internship",
+      "start": "2023-01",
+      "end": "2023-05",
+      "location": "Cape Canaveral, Florida, United States",
+      "mode": "Hybrid",
+      "logo": "nasa",
+      "bullets": [
+        "Developed a Model-based Software Development Plan (SDP) template in Magic Draw for an R&T subsystem for a lunar mission"
+      ],
+      "truncated": true,
+      "skills": "MagicDraw, Model-based Systems Engineering (MBSE) and +2 skills"
+    },
+    {
+      "title": "General Manager",
+      "org": "Shaw's Supermarkets",
+      "type": "Part-time",
+      "start": "2017-01",
+      "end": "2022-01",
+      "location": "Vermont, United States",
+      "mode": "",
+      "logo": "shaws",
+      "bullets": [
+        "Managed customer relations and resolved complaints effectively at Shaw's Supermarkets in Vermont.",
+        "Directed front-end activities and ensured compliance with company policies"
+      ],
+      "truncated": true,
+      "skills": "Management, Team Leadership and +6 skills"
+    }
+  ],
+  "skills": [
+    { "name": "Robotics", "at": "Robotics Applications Engineer at Symbotic", "logo": "symbotic" },
+    { "name": "Next.js", "at": "Robotics Applications Engineer at Symbotic", "logo": "symbotic" },
+    { "name": "GUI Development", "at": "Robotics Applications Engineer at Symbotic", "logo": "symbotic" },
+    { "name": "Python", "at": "Robotics Applications Engineer at Symbotic", "logo": "symbotic" },
+    { "name": "SQL", "at": "Robotics Applications Engineer at Symbotic", "logo": "symbotic" },
+    { "name": "Tableau", "at": "Robotics Applications Engineer at Symbotic", "logo": "symbotic" },
+    { "name": "Snowflake", "at": "Robotics Applications Engineer at Symbotic", "logo": "symbotic" },
+    { "name": "Data Visualization", "at": "Robotics Applications Engineer at Symbotic", "logo": "symbotic" },
+    { "name": "Full-Stack Development", "at": "Software Engineer Intern at Limbitless Solutions", "logo": "limbitless" },
+    { "name": "Flutter", "at": "Software Engineer Intern at Limbitless Solutions", "logo": "limbitless" },
+    { "name": "Dart", "at": "Software Engineer Intern at Limbitless Solutions", "logo": "limbitless" },
+    { "name": "Model-based Systems Engineering (MBSE)", "at": "KSC - Digital Transformation Intern at NASA", "logo": "nasa" },
+    { "name": "MagicDraw", "at": "KSC - Digital Transformation Intern at NASA", "logo": "nasa" },
+    { "name": "Communication", "at": "Systems Software TA at University of Central Florida", "logo": "ucf" },
+    { "name": "Team Leadership", "at": "General Manager at Shaw's Supermarkets", "logo": "shaws" },
+    { "name": "Management", "at": "General Manager at Shaw's Supermarkets", "logo": "shaws" }
+  ]
+}
