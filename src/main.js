@@ -159,6 +159,15 @@ const hover = { github: 0, linkedin: 0, resume: 0, degree: 0, nasa: 0, symbot: 0
 const LABELS = { github: 'GitHub', linkedin: 'LinkedIn', resume: 'Résumé', degree: 'Degree', nasa: 'NASA internship', symbot: 'SymBot' };
 // Objects that fly up to the camera and can be rotated: { obj, w, h, rest: { pos, quat }, hoverFx(h) }
 const INSPECTABLE = {};
+// Materials that glow evenly (matte, no shine) while their object is inspected, and how much.
+const glowMats = {};
+const GLOW = { degree: 0.45, nasa: 0.5 };
+function glowTo(key, level, dur) {
+  const mats = glowMats[key];
+  if (!mats) return;
+  const from = mats[0].emissiveIntensity;
+  tween(dur, (k) => { for (const m of mats) m.emissiveIntensity = from + (level - from) * k; });
+}
 const tagHot = (obj, key) => obj.traverse((o) => { if (o.isMesh) { o.userData.hot = key; hotMeshes.push(o); } });
 
 // ---------- desk mat (topographic) ----------
@@ -761,7 +770,9 @@ const degree = new THREE.Group();
   const matBoard = mesh(new THREE.PlaneGeometry(w - 2 * b + 0.002, h - 2 * b + 0.002), new THREE.MeshStandardMaterial({ color: 0x1e2a44, roughness: 0.9 }));
   matBoard.position.z = -0.004;
   degree.add(matBoard);
-  const dipMat = new THREE.MeshStandardMaterial({ map: T.diploma(CONFIG), roughness: 0.8 });
+  const dipMat = new THREE.MeshLambertMaterial({ map: T.diploma(CONFIG), emissive: 0xffffff, emissiveIntensity: 0 });
+  dipMat.emissiveMap = dipMat.map;
+  glowMats.degree = [dipMat];
   const dip = mesh(new THREE.PlaneGeometry(0.29, 0.2242), dipMat, { cast: false });
   dip.position.z = -0.003;
   degree.add(dip);
@@ -801,6 +812,7 @@ const degree = new THREE.Group();
     new THREE.TextureLoader().load(CONFIG.degree.image, (t) => {
       t.colorSpace = THREE.SRGBColorSpace;
       dipMat.map = t;
+      dipMat.emissiveMap = t;
       dipMat.needsUpdate = true;
       const aspect = t.image.width / t.image.height;
       const maxW = w - 2 * b - 0.03;
@@ -1076,7 +1088,9 @@ let symbotRig = null;
       p.position.set(x, y, 0);
       frame.add(p);
     }
-    const certMat = new THREE.MeshLambertMaterial({ map: T.nasaCert(CONFIG) });
+    const certMat = new THREE.MeshLambertMaterial({ map: T.nasaCert(CONFIG), emissive: 0xffffff, emissiveIntensity: 0 });
+    certMat.emissiveMap = certMat.map;
+    glowMats.nasa = [certMat];
     const cert = new THREE.Mesh(new THREE.PlaneGeometry(fw - 2 * fb, fh - 2 * fb), certMat);
     cert.position.z = -0.001;
     frame.add(cert);
@@ -1110,6 +1124,7 @@ let symbotRig = null;
       new THREE.TextureLoader().load(CONFIG.nasaCert.image, (t) => {
         t.colorSpace = THREE.SRGBColorSpace;
         certMat.map = t;
+        certMat.emissiveMap = t;
         certMat.needsUpdate = true;
         const aspect = t.image.width / t.image.height;
         const ow = fw - 2 * fb, oh = fh - 2 * fb;
@@ -1352,6 +1367,7 @@ function inspectItem(key) {
   const yAxis = new V3(0, 1, 0);
   const target = new Q();
   dimTo(0.72, 0.9);
+  glowTo(key, GLOW[key] || 0, 1.2);
   tween(1.2, (k) => {
     bezier(start, ctrl, end, k, o.position);
     spin.setFromAxisAngle(yAxis, -Math.PI * 2 * (1 - k) * 0.5);
@@ -1396,6 +1412,7 @@ function goBack(then) {
     }, finish);
   } else if (INSPECTABLE[was]) {
     const { obj: o, rest } = INSPECTABLE[was];
+    glowTo(was, 0, 0.9);
     const start = o.position.clone();
     const startQ = o.quaternion.clone();
     const ctrl = start.clone().lerp(rest.pos, 0.5);
