@@ -851,6 +851,19 @@ let symbotRig = null;
     add(box(0.003, 0.008, 0.018, new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.5 })), FRONT + 0.0005, 0.031, faceZ);
     // rear cover
     add(box(0.03, 0.062, BW2 + 0.008, green, 0.012), REAR + 0.015, 0.037, 0);
+    // e-stops: red mushroom buttons on yellow collars, on top of the hood and the rear cover
+    const estop = (x, y, z) => {
+      const collar = mesh(new THREE.CylinderGeometry(0.0062, 0.0068, 0.003, 20), new THREE.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.45 }));
+      add(collar, x, y + 0.0015, z);
+      const stem = mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.003, 14), dark);
+      add(stem, x, y + 0.0045, z);
+      const cap = mesh(new THREE.SphereGeometry(0.0052, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd81e1e, roughness: 0.35 }));
+      cap.scale.y = 0.6;
+      add(cap, x, y + 0.006, z);
+    };
+    estop(FRONT - 0.045, 0.095, 0.024); // inboard of the hood's rounded edges
+    estop(FRONT - 0.045, 0.095, -0.024);
+    estop(REAR + 0.015, 0.068, 0);
     // drive wheels (copper tire, silver hub) near the front, small casters at the rear
     for (const sz of [-1, 1]) {
       const tire = mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.008, 28), new THREE.MeshStandardMaterial({ color: 0xc8763c, roughness: 0.55 }));
@@ -873,6 +886,17 @@ let symbotRig = null;
         add(box(0.008, MAST_H, 0.006, alu, 0.001), mx, 0.012 + MAST_H / 2, sz * (BW2 / 2 - 0.004));
       }
       add(box(0.009, 0.006, BW2, alu, 0.001), mx, 0.012 + MAST_H, 0);
+      // timing belts running up the inside face of each upright, over pulleys top and bottom
+      for (const sz of [-1, 1]) {
+        const bz = sz * (BW2 / 2 - 0.009);
+        add(box(0.0016, MAST_H - 0.014, 0.0035, dark), mx - 0.0028, 0.012 + MAST_H / 2, bz);
+        add(box(0.0016, MAST_H - 0.014, 0.0035, dark), mx + 0.0028, 0.012 + MAST_H / 2, bz);
+        for (const py of [0.019, 0.012 + MAST_H - 0.007]) {
+          const pulley = mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.004, 16), alu);
+          pulley.rotation.x = Math.PI / 2;
+          add(pulley, mx, py, bz);
+        }
+      }
       const chainCurve = new THREE.CatmullRomCurve3([
         new V3(mx - 0.008, 0.03, BW2 / 2 + 0.002),
         new V3(mx - 0.009, 0.1, BW2 / 2 + 0.002),
@@ -891,28 +915,31 @@ let symbotRig = null;
       slat.position.set(sx, 0.016, 0);
       lift.add(slat);
     }
-    const carriageBar = box(0.1, 0.006, 0.006, dark, 0.001);
-    carriageBar.position.set(-0.016, 0.02, 0);
-    lift.add(carriageBar);
+    // black tine bar along the root side of the carriage; the tines extend from it toward +z
+    const TINE_ROOT = -(BW2 / 2 - 0.007);
+    const tineBar = box(0.104, 0.011, 0.008, dark, 0.0015);
+    tineBar.position.set(-0.016, 0.022, TINE_ROOT);
+    lift.add(tineBar);
     // Extension arms (telescope sideways toward +z) with black fingers at the tips.
     const reach = new THREE.Group();
     lift.add(reach);
+    const TINE_LEN = BW2 - 0.016;
     for (const ax of [-0.05, -0.016, 0.018]) {
-      const outer = box(0.005, 0.005, BW2 - 0.006, alu, 0.001);
-      outer.position.set(ax, 0.021, 0);
+      const outer = box(0.011, 0.0018, TINE_LEN, alu);
+      outer.position.set(ax, 0.0195, TINE_ROOT + 0.004 + TINE_LEN / 2);
       lift.add(outer);
-      const inner = box(0.0036, 0.0036, BW2 - 0.01, new THREE.MeshStandardMaterial({ color: 0xe4e6e9, metalness: 0.9, roughness: 0.2 }));
-      inner.position.set(ax, 0.021, 0);
+      const inner = box(0.009, 0.0014, TINE_LEN - 0.004, new THREE.MeshStandardMaterial({ color: 0xe4e6e9, metalness: 0.9, roughness: 0.2 }));
+      inner.position.set(ax, 0.0212, TINE_ROOT + 0.006 + TINE_LEN / 2);
       reach.add(inner);
-      const finger = box(0.006, 0.012, 0.003, dark, 0.001);
-      finger.position.set(ax, 0.026, BW2 / 2 - 0.004);
+      const finger = box(0.009, 0.01, 0.0025, dark, 0.0008);
+      finger.position.set(ax, 0.0255, TINE_ROOT + 0.006 + TINE_LEN - 0.0015);
       reach.add(finger);
     }
     const cargo = box(0.06, 0.036, 0.05, new THREE.MeshStandardMaterial({ color: 0xb98a55, roughness: 0.9 }), 0.002);
-    cargo.position.set(-0.016, 0.042, 0);
+    cargo.position.set(-0.016, 0.0402, 0.002);
     lift.add(cargo);
     const tape = box(0.061, 0.0012, 0.012, new THREE.MeshStandardMaterial({ color: 0xc9a26b, roughness: 0.6 }));
-    tape.position.set(-0.016, 0.0606, 0);
+    tape.position.set(-0.016, 0.0588, 0.002);
     lift.add(tape);
     symbotRig = { lift, reach, BW2 };
 
