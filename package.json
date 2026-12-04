@@ -1,0 +1,9 @@
+{
+  "name": "desk-portfolio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch:github": "node scripts/fetch-github.mjs",
+    "serve": "npx serve ."
+  }
+}

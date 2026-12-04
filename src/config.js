@@ -26,11 +26,10 @@ export const CONFIG = {
 
   degree: {
     school: 'University of Central Florida',
-    // e.g. 'Bachelor of Science in Computer Engineering'
-    title: '',
-    year: '',
-    // PNG/JPG of your digital diploma, e.g. 'assets/degree.png'. Replaces the drawn placeholder inside the frame.
-    image: '',
+    title: 'Bachelor of Science in Computer Science',
+    year: '2025',
+    // Scan of the diploma (conferred August 1, 2025). Replaces the drawn placeholder inside the frame.
+    image: 'assets/degree.png',
     // Verified digital credential on Parchment
     link: 'https://www.parchment.com/lp/award/7245437a-d50e-49ae-96a0-aec2b79ece2c',
   },

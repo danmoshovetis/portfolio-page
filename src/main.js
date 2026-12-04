@@ -4,6 +4,7 @@ import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUnifo
 RectAreaLightUniformsLib.init();
 import { CONFIG } from './config.js';
 import * as T from './textures.js';
+import { GitHubScreen } from './github-screen.js';
 
 const $ = (id) => document.getElementById(id);
 const V3 = THREE.Vector3;
@@ -234,7 +235,9 @@ function makeFlat(key, texture) {
   tagHot(g, key);
   monitors[key] = { group: g, screen, screenMat, w: W, h: H, center: () => screen.getWorldPosition(new V3()), normal: () => new V3(0, 0, 1).applyQuaternion(g.quaternion), hump };
 }
-makeUltrawide('github', T.githubScreen(CONFIG, 1680, 700));
+const gh = new GitHubScreen(CONFIG);
+gh.load();
+makeUltrawide('github', gh.texture);
 makeFlat('linkedin', T.linkedinScreen(CONFIG));
 
 for (const k in monitors) {
@@ -957,7 +960,7 @@ const ui = {
   back: $('back'), hint: $('hint'), tip: $('tip'), loading: $('loading'),
 };
 const PANELS = {
-  github: () => ({ title: 'GitHub', sub: CONFIG.github.url.replace('https://', ''), href: CONFIG.github.url, cta: 'Open GitHub' }),
+  github: () => ({ title: 'GitHub', sub: 'Click a repository on the screen to read its README. Scroll to read more.', href: CONFIG.github.url, cta: 'Open GitHub' }),
   linkedin: () => CONFIG.linkedin.url
     ? { title: 'LinkedIn', sub: CONFIG.linkedin.url.replace('https://', '').replace('www.', ''), href: CONFIG.linkedin.url, cta: 'Open LinkedIn' }
     : { title: 'LinkedIn', sub: 'Add your profile URL to linkedin.url in src/config.js.' },
@@ -1095,6 +1098,10 @@ function goBack(then) {
     if (then) then();
   };
   if (was === 'github' || was === 'linkedin') {
+    if (was === 'github') {
+      gh.reset();
+      el.style.cursor = 'default';
+    }
     tweenView(HOME.pos.clone(), HOME.look.clone(), 1.0, finish);
   } else if (was === 'resume') {
     const start = sheet.position.clone();
@@ -1137,6 +1144,21 @@ function pick(e) {
 }
 
 const el = renderer.domElement;
+function ghPoint(e) {
+  pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(pointer, camera);
+  const hit = ray.intersectObject(monitors.github.screen, false)[0];
+  return hit && hit.uv ? gh.toCanvas(hit.uv) : null;
+}
+function openUrl(href) {
+  const a = document.createElement('a');
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
 el.addEventListener('pointermove', (e) => {
   pointerN.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   if (INSPECTABLE[mode] && !busy && down) {
@@ -1149,6 +1171,10 @@ el.addEventListener('pointermove', (e) => {
     inspect.vp = dy * 0.006;
     inspect.yaw += inspect.vy;
     inspect.pitch = THREE.MathUtils.clamp(inspect.pitch + inspect.vp, -1.1, 1.1);
+    return;
+  }
+  if (mode === 'github' && !busy) {
+    el.style.cursor = gh.hover(ghPoint(e)) ? 'pointer' : 'default';
     return;
   }
   if (mode !== 'desk' || busy || e.pointerType === 'touch') return;
@@ -1173,7 +1199,13 @@ el.addEventListener('pointerup', (e) => {
   const key = pick(e);
   if (mode === 'desk') {
     if (key) goTo(key);
-  } else if (mode === 'github' || mode === 'linkedin') {
+  } else if (mode === 'github') {
+    const pt = ghPoint(e);
+    if (pt) {
+      const act = gh.click(pt);
+      if (act && act.url) openUrl(act.url);
+    } else if (key !== mode) goBack();
+  } else if (mode === 'linkedin') {
     if (key === mode && !ui.link.hidden) ui.link.click();
     else if (key !== mode) goBack();
   } else if (key !== mode) goBack();
@@ -1184,6 +1216,11 @@ el.addEventListener('pointerleave', () => {
   pointerN.set(0, 0);
 });
 el.addEventListener('wheel', (e) => {
+  if (mode === 'github' && !busy) {
+    e.preventDefault();
+    gh.scroll(e.deltaY);
+    return;
+  }
   if (!INSPECTABLE[mode] || busy) return;
   e.preventDefault();
   inspect.zoom = THREE.MathUtils.clamp(inspect.zoom + e.deltaY * 0.0012, 0.6, 1.4);
