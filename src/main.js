@@ -41,7 +41,7 @@ function fitCamera() {
   vHalf = THREE.MathUtils.clamp(vHalf, THREE.MathUtils.degToRad(23), THREE.MathUtils.degToRad(38));
   camera.fov = THREE.MathUtils.radToDeg(vHalf * 2);
   const hHalf = Math.atan(Math.tan(vHalf) * aspect);
-  const d = 0.95 / Math.tan(hHalf);
+  const d = 1.22 / Math.tan(hHalf);
   HOME.pos.set(0, 1.3, -0.52 + Math.max(1.45, d));
   camera.updateProjectionMatrix();
 }
@@ -141,10 +141,10 @@ scene.add(skirting);
 
 // ---------- desk ----------
 {
-  const top = box(1.9, 0.045, 0.82, mat.desk, 0.012);
+  const top = box(1.7, 0.045, 0.82, mat.desk, 0.012);
   top.position.set(0, DESK_Y - 0.0225, -0.39);
   scene.add(top);
-  for (const [x, z] of [[-0.88, -0.74], [0.88, -0.74], [-0.88, -0.05], [0.88, -0.05]]) {
+  for (const [x, z] of [[-0.79, -0.74], [0.79, -0.74], [-0.79, -0.05], [0.79, -0.05]]) {
     const leg = box(0.045, DESK_Y - 0.045, 0.045, mat.metal);
     leg.position.set(x, (DESK_Y - 0.045) / 2, z);
     scene.add(leg);
@@ -157,50 +157,202 @@ const hover = { github: 0, linkedin: 0, resume: 0, degree: 0 };
 const LABELS = { github: 'GitHub', linkedin: 'LinkedIn', resume: 'Résumé', degree: 'Degree' };
 const tagHot = (obj, key) => obj.traverse((o) => { if (o.isMesh) { o.userData.hot = key; hotMeshes.push(o); } });
 
-// ---------- monitors ----------
+// ---------- desk mat (topographic) ----------
+{
+  const pad = box(1.24, 0.003, 0.42, new THREE.MeshStandardMaterial({ map: T.topoMat(), roughness: 0.92 }), 0.0012);
+  pad.position.set(-0.06, DESK_Y + 0.0015, -0.2);
+  pad.castShadow = false;
+  scene.add(pad);
+}
+const MAT_Y = DESK_Y + 0.003;
+
+// ---------- monitors on a dual arm ----------
 const monitors = {};
-function makeMonitor(key, x, rotY, texture) {
+const backBox = (w, h) => box(w, h, 0.04, mat.plastic, 0.01);
+
+// Curved 34" ultrawide (21:9, 1500R). Built from cylinder segments; we look at the inside face.
+function makeUltrawide(key, texture) {
+  const W = 0.8, H = 0.335, R = 1.5, L = W / R;
   const g = new THREE.Group();
-  const bezel = box(0.62, 0.37, 0.028, mat.plastic, 0.008);
+  const seg = (r, h, l) => new THREE.CylinderGeometry(r, r, h, 64, 1, true, Math.PI - l / 2, l);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.repeat.x = -1;
+  const screenMat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide, toneMapped: false });
+  screenMat.color.setScalar(0.9);
+  const screen = new THREE.Mesh(seg(R, H, L), screenMat);
+  screen.position.z = R;
+  const shellMat = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.5, side: THREE.DoubleSide });
+  const bez = 0.008;
+  const frame = mesh(seg(R + 0.002, H + bez * 2 + 0.012, L + (bez * 2) / R), shellMat);
+  frame.position.z = R;
+  const shell = mesh(seg(R + 0.028, H + bez * 2 + 0.012, L + (bez * 2) / R), shellMat);
+  shell.position.z = R;
+  const capGeo = new THREE.RingGeometry(R + 0.002, R + 0.028, 64, 1, Math.PI / 2 - L / 2 - bez / R, L + (bez * 2) / R);
+  for (const s of [1, -1]) {
+    const cap = mesh(capGeo, shellMat);
+    cap.rotation.x = -Math.PI / 2;
+    cap.position.set(0, s * (H / 2 + bez + 0.006), R);
+    g.add(cap);
+  }
+  for (const s of [1, -1]) {
+    const th = Math.PI + s * (L / 2 + bez / R);
+    const end = box(0.004, H + bez * 2 + 0.012, 0.028, shellMat);
+    end.position.set(Math.sin(th) * (R + 0.015), 0, R + Math.cos(th) * (R + 0.015));
+    end.rotation.y = th;
+    g.add(end);
+  }
+  const hump = backBox(0.22, 0.16);
+  hump.position.z = -0.05;
+  g.add(screen, frame, shell, hump);
+  g.position.set(-0.3, DESK_Y + 0.33, -0.53);
+  g.rotation.y = 0.1;
+  scene.add(g);
+  tagHot(g, key);
+  monitors[key] = { group: g, screen, screenMat, w: 0.79, h: H, center: () => g.getWorldPosition(new V3()), normal: () => new V3(0, 0, 1).applyQuaternion(g.quaternion), hump };
+}
+
+// 27" flat 16:9 with a thin bezel and a chin.
+function makeFlat(key, texture) {
+  const W = 0.597, H = 0.336;
+  const g = new THREE.Group();
+  const bezel = box(W + 0.014, H + 0.034, 0.02, mat.plastic, 0.004);
+  bezel.position.y = -0.01;
   const screenMat = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
   screenMat.color.setScalar(0.9);
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.596, 0.336), screenMat);
-  screen.position.z = 0.0145;
-  const neck = box(0.04, 0.22, 0.03, mat.metal);
-  neck.position.set(0, -0.2, -0.03);
-  const base = box(0.22, 0.014, 0.16, mat.metal, 0.005);
-  base.position.set(0, -0.31, -0.01);
-  g.add(bezel, screen, neck, base);
-  g.position.set(x, DESK_Y + 0.317, -0.52);
-  g.rotation.y = rotY;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(W, H), screenMat);
+  screen.position.z = 0.0105;
+  const hump = backBox(0.16, 0.14);
+  hump.position.z = -0.025;
+  g.add(bezel, screen, hump);
+  g.position.set(0.47, DESK_Y + 0.355, -0.47);
+  g.rotation.y = -0.38;
   scene.add(g);
-  const light = new THREE.PointLight(key === 'github' ? 0x6f8cff : 0xdfe8ff, 0.7, 1.4, 2);
-  light.position.set(x * 0.9, DESK_Y + 0.32, -0.3);
-  scene.add(light);
   tagHot(g, key);
-  monitors[key] = { group: g, screen, screenMat };
+  monitors[key] = { group: g, screen, screenMat, w: W, h: H, center: () => screen.getWorldPosition(new V3()), normal: () => new V3(0, 0, 1).applyQuaternion(g.quaternion), hump };
 }
-makeMonitor('github', -0.33, 0.2, T.githubScreen(CONFIG));
-makeMonitor('linkedin', 0.33, -0.2, T.linkedinScreen(CONFIG));
+makeUltrawide('github', T.githubScreen(CONFIG, 1680, 700));
+makeFlat('linkedin', T.linkedinScreen(CONFIG));
 
-// keyboard & mouse
+for (const k in monitors) {
+  const light = new THREE.PointLight(k === 'github' ? 0x6f8cff : 0xdfe8ff, 0.7, 1.4, 2);
+  light.position.copy(monitors[k].center()).addScaledVector(monitors[k].normal(), 0.25);
+  scene.add(light);
+}
+
+// Dual monitor arm: desk clamp, pole, two articulated arms with gas springs.
 {
-  const kb = box(0.44, 0.022, 0.14, mat.plastic, 0.006);
-  kb.position.set(-0.02, DESK_Y + 0.011, -0.16);
-  scene.add(kb);
-  const keys = new THREE.InstancedMesh(new RoundedBoxGeometry(0.024, 0.01, 0.022, 2, 0.003), mat.key, 75);
-  const m4 = new THREE.Matrix4();
-  let i = 0;
-  for (let r = 0; r < 5; r++) for (let c = 0; c < 15; c++) {
-    m4.makeTranslation(-0.02 - 0.196 + c * 0.028, DESK_Y + 0.026, -0.212 + r * 0.026);
-    keys.setMatrixAt(i++, m4);
+  const armMat = new THREE.MeshStandardMaterial({ color: 0x18191c, metalness: 0.5, roughness: 0.4 });
+  const beam = (a, b, r) => {
+    const m = mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 14), armMat);
+    m.position.copy(a).lerp(b, 0.5);
+    m.quaternion.setFromUnitVectors(new V3(0, 1, 0), b.clone().sub(a).normalize());
+    scene.add(m);
+  };
+  const joint = (p, r = 0.018) => {
+    const j = mesh(new THREE.CylinderGeometry(r, r, 0.04, 16), armMat);
+    j.position.copy(p);
+    scene.add(j);
+  };
+  const base = new V3(0.08, DESK_Y, -0.76);
+  const clamp = box(0.09, 0.03, 0.1, armMat, 0.006);
+  clamp.position.set(base.x, DESK_Y + 0.015, base.z);
+  scene.add(clamp);
+  const poleTop = base.clone().setY(DESK_Y + 0.26);
+  beam(base, poleTop, 0.017);
+  scene.updateMatrixWorld(true);
+  for (const [key, elbow] of [['github', new V3(-0.16, DESK_Y + 0.27, -0.74)], ['linkedin', new V3(0.32, DESK_Y + 0.27, -0.73)]]) {
+    const mount = monitors[key].hump.getWorldPosition(new V3());
+    const back = mount.clone().add(new V3(0, 0, -0.05).applyQuaternion(monitors[key].group.quaternion));
+    beam(poleTop, elbow, 0.014);
+    beam(poleTop.clone().setY(poleTop.y - 0.05), elbow.clone().setY(elbow.y - 0.03), 0.007);
+    beam(elbow, back, 0.014);
+    beam(back, mount, 0.012);
+    joint(elbow);
+    joint(back, 0.014);
   }
+  joint(poleTop, 0.022);
+}
+
+// ---------- 75% keyboard: white case, cream alphas, grey mods, dark space ----------
+{
+  const U = 0.0195;
+  const rows = [
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1],
+    [1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, 1],
+    [1.75, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.25, 1],
+    [2.25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.75, 1, 1],
+    [1.25, 1.25, 1.25, 6.25, 1, 1, 1, 1, 1, 1],
+  ];
+  const cream = new THREE.Color(0xefebe2);
+  const grey = new THREE.Color(0x8e9196);
+  const dark = new THREE.Color(0x34363b);
+  const colorFor = (r, i, w, n) => {
+    if (r === 5 && w > 6) return dark;
+    if (r === 0) return i === 0 ? grey : cream;
+    if (w > 1.2) return grey;
+    if (i === n - 1) return grey;
+    if ((r === 4 && i === n - 2) || (r === 5 && i >= n - 3)) return grey;
+    return cream;
+  };
+  const caseW = 16 * U + 0.018;
+  const caseD = 6 * U + 0.018;
+  const g = new THREE.Group();
+  const kcase = box(caseW, 0.026, caseD, new THREE.MeshStandardMaterial({ color: 0xe9e7e1, roughness: 0.45 }), 0.006);
+  kcase.position.y = 0.013;
+  g.add(kcase);
+  const count = rows.reduce((a, r) => a + r.length, 0);
+  const keys = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, 0.12), new THREE.MeshStandardMaterial({ roughness: 0.55 }), count);
+  const m4 = new THREE.Matrix4();
+  const q = new Q();
+  let n = 0;
+  rows.forEach((row, r) => {
+    let x = -8 * U;
+    row.forEach((w, i) => {
+      const cx = x + (w * U) / 2;
+      const cz = -2.5 * U + r * U;
+      m4.compose(new V3(cx, 0.033 - r * 0.0006, cz), q, new V3(w * U - 0.0025, 0.012, U - 0.0025));
+      keys.setMatrixAt(n, m4);
+      keys.setColorAt(n, colorFor(r, i, w, row.length));
+      n++;
+      x += w * U;
+    });
+  });
   keys.castShadow = true;
-  scene.add(keys);
-  const mouse = mesh(new THREE.SphereGeometry(1, 24, 16), mat.plastic);
-  mouse.scale.set(0.032, 0.017, 0.056);
-  mouse.position.set(0.3, DESK_Y + 0.006, -0.15);
-  scene.add(mouse);
+  g.add(keys);
+  const knob = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.016, 24), new THREE.MeshStandardMaterial({ color: 0xc9c9c9, metalness: 0.9, roughness: 0.25 }));
+  knob.position.set(8 * U - U / 2 + 0.002, 0.036, -2.5 * U);
+  g.add(knob);
+  g.position.set(-0.24, MAT_Y, -0.15);
+  g.rotation.y = 0.04;
+  scene.add(g);
+}
+
+// ---------- white ergonomic mouse with thumb rest ----------
+{
+  const white = new THREE.MeshStandardMaterial({ color: 0xf2f1ee, roughness: 0.35 });
+  const g = new THREE.Group();
+  const body = mesh(new THREE.SphereGeometry(1, 32, 20), white);
+  body.scale.set(0.034, 0.021, 0.064);
+  body.position.y = 0.006;
+  const thumb = mesh(new THREE.SphereGeometry(1, 24, 12), white);
+  thumb.scale.set(0.018, 0.006, 0.034);
+  thumb.position.set(-0.034, 0.004, 0.01);
+  const wheel = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.006, 20), new THREE.MeshStandardMaterial({ color: 0x3a3b3f, roughness: 0.6 }));
+  wheel.rotation.z = Math.PI / 2;
+  wheel.position.set(0, 0.026, -0.03);
+  const split = box(0.001, 0.004, 0.03, new THREE.MeshStandardMaterial({ color: 0xbdbcb8 }));
+  split.position.set(0, 0.025, -0.045);
+  const side = new THREE.MeshStandardMaterial({ color: 0xd0cfcb, roughness: 0.4 });
+  for (const z of [-0.012, 0.006]) {
+    const b = box(0.004, 0.006, 0.014, side, 0.002);
+    b.position.set(-0.032, 0.016, z);
+    g.add(b);
+  }
+  g.add(body, thumb, wheel, split);
+  g.position.set(0.16, MAT_Y, -0.14);
+  g.rotation.y = -0.08;
+  scene.add(g);
 }
 
 // mug
@@ -214,62 +366,160 @@ makeMonitor('linkedin', 0.33, -0.2, T.linkedinScreen(CONFIG));
   handle.rotation.z = -Math.PI / 2;
   handle.position.x = 0.04;
   g.add(body, coffee, handle);
-  g.position.set(-0.45, DESK_Y + 0.05, -0.14);
+  g.position.set(-0.74, DESK_Y + 0.05, -0.22);
   g.rotation.y = 0.6;
   scene.add(g);
 }
 
-// lamp
+// ---------- pendant light (warm key light from above, out of frame) ----------
 {
-  const g = new THREE.Group();
-  const base = mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.02, 32), mat.metal);
-  base.position.y = 0.01;
-  const arm1 = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.36, 12), mat.metal);
-  arm1.position.set(0.03, 0.19, 0);
-  arm1.rotation.z = -0.18;
-  const arm2 = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 12), mat.metal);
-  arm2.position.set(0.15, 0.39, 0.0);
-  arm2.rotation.z = -1.1;
-  const head = mesh(new THREE.ConeGeometry(0.06, 0.1, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0x1f3b33, roughness: 0.4, metalness: 0.3, side: THREE.DoubleSide }));
-  head.position.set(0.28, 0.43, 0);
-  head.rotation.z = 0.55;
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffe0a8 }));
-  bulb.position.set(0.29, 0.415, 0);
-  g.add(base, arm1, arm2, head, bulb);
-  // Back-left corner, arm reaching toward the viewer so the head stays left of the monitor.
-  g.position.set(-0.86, DESK_Y, -0.7);
-  g.rotation.y = -1.35;
-  scene.add(g);
-  const spot = new THREE.SpotLight(0xffc98f, 7, 3, 0.75, 0.6, 2);
-  bulb.updateWorldMatrix(true, false);
-  spot.position.copy(bulb.getWorldPosition(new V3()));
-  spot.target.position.set(-0.45, DESK_Y, -0.2);
+  const shade = mesh(new THREE.CylinderGeometry(0.05, 0.13, 0.12, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.5, side: THREE.DoubleSide }));
+  shade.position.set(-0.15, 2.05, -0.15);
+  const cord = mesh(new THREE.CylinderGeometry(0.003, 0.003, 1.2, 6), mat.plastic);
+  cord.position.set(-0.15, 2.7, -0.15);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffe0a8 }));
+  bulb.position.set(-0.15, 2.0, -0.15);
+  scene.add(shade, cord, bulb);
+  const spot = new THREE.SpotLight(0xffc98f, 9, 4, 0.75, 0.7, 2);
+  spot.position.set(-0.15, 1.99, -0.15);
+  spot.target.position.set(-0.1, DESK_Y, -0.25);
   spot.castShadow = true;
   spot.shadow.mapSize.set(1024, 1024);
   spot.shadow.bias = -0.0004;
   scene.add(spot, spot.target);
 }
 
-// plant
+let pcFan = null;
+// ---------- side table + PC (white dual-chamber case, glass side and front) ----------
 {
-  const g = new THREE.Group();
-  const pot = mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.1, 24), mat.pot);
-  pot.position.y = 0.05;
-  g.add(pot);
-  for (let i = 0; i < 9; i++) {
-    const leaf = mesh(new THREE.ConeGeometry(0.018, 0.16 + (i % 3) * 0.04, 8), mat.leaf);
-    const a = (i / 9) * Math.PI * 2;
-    leaf.position.set(Math.cos(a) * 0.02, 0.17, Math.sin(a) * 0.02);
-    leaf.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
-    g.add(leaf);
+  const blk = new THREE.MeshStandardMaterial({ color: 0x141518, metalness: 0.4, roughness: 0.55 });
+  const TT = 0.52;
+  const table = new THREE.Group();
+  const top = box(0.44, 0.022, 0.38, blk, 0.004);
+  top.position.y = TT - 0.011;
+  table.add(top);
+  for (const [x, z] of [[-0.2, -0.17], [0.2, -0.17], [-0.2, 0.17], [0.2, 0.17]]) {
+    const leg = box(0.025, TT - 0.04, 0.025, blk);
+    leg.position.set(x, (TT - 0.04) / 2 + 0.02, z);
+    table.add(leg);
+    const wheel = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.014, 16), mat.plastic);
+    wheel.rotation.x = Math.PI / 2;
+    wheel.position.set(x, 0.02, z);
+    table.add(wheel);
   }
-  g.position.set(0.8, DESK_Y, -0.66);
-  scene.add(g);
+  const rail = box(0.42, 0.02, 0.02, blk);
+  rail.position.set(0, 0.1, 0.17);
+  table.add(rail);
+  table.position.set(1.1, 0, -0.6);
+  table.rotation.y = -0.35;
+  scene.add(table);
+
+  // Case: x = length (rear -> front), y = height, z = width (back wall -> glass side).
+  const L = 0.415, Hc = 0.435, Wc = 0.29;
+  const white = new THREE.MeshStandardMaterial({ color: 0xeeedea, roughness: 0.6 });
+  const inner = new THREE.MeshStandardMaterial({ color: 0xf2f1ee, roughness: 0.75, emissive: 0x2a2f55, emissiveIntensity: 0.25 });
+  const pc = new THREE.Group();
+  const add = (o, x, y, z) => { o.position.set(x, y, z); pc.add(o); return o; };
+
+  add(box(L, 0.055, Wc, white, 0.006), 0, 0.0275, 0);
+  const topPanel = box(L, 0.016, Wc, new THREE.MeshStandardMaterial({ map: T.topMesh(), roughness: 0.8 }), 0.004);
+  add(topPanel, 0, Hc - 0.008, 0);
+  add(box(L, Hc - 0.07, 0.008, inner), 0, Hc / 2, -Wc / 2 + 0.004);
+  const rearMat = new THREE.MeshStandardMaterial({ map: T.hexPanel(), roughness: 0.7, emissive: 0x2a2f55, emissiveIntensity: 0.2 });
+  add(box(0.008, Hc - 0.07, Wc - 0.01, rearMat), -L / 2 + 0.004, Hc / 2, 0);
+  add(mesh(new THREE.PlaneGeometry(L - 0.02, Wc - 0.02), new THREE.MeshStandardMaterial({ map: T.slotGrille(), roughness: 0.8 })), 0, 0.0555, 0).rotation.x = -Math.PI / 2;
+  for (const [x, z, w, d] of [[L / 2 - 0.006, Wc / 2 - 0.006, 0.012, 0.012], [-L / 2 + 0.006, Wc / 2 - 0.006, 0.012, 0.012], [L / 2 - 0.006, -Wc / 2 + 0.006, 0.012, 0.012]]) {
+    add(box(w, Hc - 0.06, d, white), x, Hc / 2, z);
+  }
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.04, metalness: 0, clearcoat: 1, depthWrite: false });
+  add(new THREE.Mesh(new THREE.PlaneGeometry(L - 0.012, Hc - 0.07), glassMat), 0, Hc / 2, Wc / 2 - 0.002);
+  const front = add(new THREE.Mesh(new THREE.PlaneGeometry(Wc - 0.012, Hc - 0.07), glassMat), L / 2 - 0.002, Hc / 2, 0);
+  front.rotation.y = Math.PI / 2;
+
+  // Front I/O strip on the glass side of the base, near the front.
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.007, 0.0016, 10, 32), new THREE.MeshBasicMaterial({ color: 0x9fe8ff }));
+  add(ring, L / 2 - 0.07, 0.028, Wc / 2 + 0.001);
+  const portMat = new THREE.MeshStandardMaterial({ color: 0x222326 });
+  for (const [x, w] of [[-0.02, 0.004], [0.0, 0.009], [0.02, 0.012]]) add(box(w, 0.004, 0.002, portMat), L / 2 - 0.16 + x, 0.028, Wc / 2 + 0.001);
+  add(box(0.012, 0.009, 0.004, white, 0.002), L / 2 - 0.1, 0.028, Wc / 2 + 0.002);
+
+  // Motherboard on the back wall.
+  const pcb = new THREE.MeshStandardMaterial({ color: 0x1a1b1f, roughness: 0.6, metalness: 0.2 });
+  add(box(0.25, 0.27, 0.006, pcb), -0.065, 0.27, -Wc / 2 + 0.012);
+  add(box(0.06, 0.09, 0.02, new THREE.MeshStandardMaterial({ color: 0x2a2c31, metalness: 0.6, roughness: 0.35 })), -0.16, 0.36, -Wc / 2 + 0.024);
+  // Vertical white cable cover toward the front.
+  add(box(0.07, 0.29, 0.03, white, 0.006), L / 2 - 0.06, 0.205, -Wc / 2 + 0.05);
+
+  // Top radiator with fans and a warm LED strip.
+  add(box(0.32, 0.028, 0.125, new THREE.MeshStandardMaterial({ color: 0xe6e5e1, roughness: 0.6 })), 0.01, Hc - 0.035, -0.03);
+  add(box(0.3, 0.004, 0.006, new THREE.MeshBasicMaterial({ color: 0xffc27a })), 0.01, Hc - 0.05, 0.035);
+
+  // Rear exhaust fan.
+  const fanMat = new THREE.MeshStandardMaterial({ color: 0xf4f3f0, roughness: 0.5 });
+  const fan = add(new THREE.Group(), -L / 2 + 0.02, 0.33, -0.03);
+  fan.add(box(0.012, 0.12, 0.12, fanMat, 0.01));
+  const rotor = new THREE.Group();
+  rotor.position.x = 0.006;
+  fan.add(rotor);
+  const hub = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.014, 24), fanMat);
+  hub.rotation.z = Math.PI / 2;
+  rotor.add(hub);
+  for (let i = 0; i < 7; i++) {
+    const b = box(0.002, 0.045, 0.016, fanMat);
+    const a = (i / 7) * Math.PI * 2;
+    b.position.set(0, Math.cos(a) * 0.035, Math.sin(a) * 0.035);
+    b.rotation.x = -a;
+    b.rotation.y = 0.4;
+    rotor.add(b);
+  }
+
+  // AIO pump head with round LCD and an amber ring.
+  const pumpPos = new V3(-0.07, 0.3, -Wc / 2 + 0.05);
+  const pump = add(mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 40), new THREE.MeshStandardMaterial({ color: 0xf0efec, roughness: 0.4 })), pumpPos.x, pumpPos.y, pumpPos.z);
+  pump.rotation.x = Math.PI / 2;
+  const lcd = add(new THREE.Mesh(new THREE.CircleGeometry(0.03, 48), new THREE.MeshBasicMaterial({ map: T.pumpScreen(26), toneMapped: false })), pumpPos.x, pumpPos.y, pumpPos.z + 0.0255);
+  lcd.rotation.z = 0;
+  add(new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.0025, 12, 48), new THREE.MeshBasicMaterial({ color: 0xffb347 })), pumpPos.x, pumpPos.y, pumpPos.z + 0.025);
+
+  // White sleeved tubes from pump up to the radiator.
+  const tubeMat = new THREE.MeshStandardMaterial({ color: 0xf3f2ef, roughness: 0.8 });
+  for (const s of [0, 1]) {
+    const curve = new THREE.CatmullRomCurve3([
+      new V3(pumpPos.x + 0.012 + s * 0.016, pumpPos.y - 0.02, pumpPos.z + 0.01),
+      new V3(pumpPos.x + 0.05 + s * 0.02, pumpPos.y - 0.07, pumpPos.z + 0.06 + s * 0.012),
+      new V3(pumpPos.x + 0.1 + s * 0.018, pumpPos.y + 0.02, pumpPos.z + 0.07 + s * 0.012),
+      new V3(0.14 + s * 0.016, Hc - 0.06, -0.01 + s * 0.012),
+    ]);
+    add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.0065, 10, false), tubeMat), 0, 0, 0);
+  }
+
+  // RAM with blue RGB.
+  for (const dx of [0, 0.014]) {
+    add(box(0.006, 0.13, 0.03, pcb), 0.0 + dx, 0.29, -Wc / 2 + 0.03);
+    add(box(0.0065, 0.13, 0.004, new THREE.MeshBasicMaterial({ color: 0x5a6cff })), 0.0 + dx, 0.29, -Wc / 2 + 0.046);
+  }
+
+  // GPU, horizontal, black with a silver accent.
+  const gpu = add(box(0.27, 0.05, 0.12, new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.45, metalness: 0.4 }), 0.006), -0.06, 0.18, -Wc / 2 + 0.075);
+  add(box(0.2, 0.003, 0.004, new THREE.MeshStandardMaterial({ color: 0xb8bbc2, metalness: 0.9, roughness: 0.2 })), -0.06, 0.205, -Wc / 2 + 0.136);
+  add(box(0.004, 0.03, 0.08, new THREE.MeshStandardMaterial({ color: 0x9ea2a8, metalness: 0.8, roughness: 0.3 })), -L / 2 + 0.012, 0.18, -Wc / 2 + 0.07);
+
+  // Blue interior glow.
+  const glow = new THREE.PointLight(0x6f78ff, 1.2, 1.4, 2);
+  glow.position.set(0, 0.28, 0.02);
+  pc.add(glow);
+  const warm = new THREE.PointLight(0xffb070, 0.35, 0.6, 2);
+  warm.position.set(0.02, Hc - 0.08, 0.04);
+  pc.add(warm);
+
+  pc.position.set(0, TT, 0);
+  table.add(pc);
+  pcFan = rotor;
 }
 
 // ---------- papers (résumé) ----------
 const PAPER = { w: 0.216, h: 0.279 };
-const paperSpot = new V3(0.56, DESK_Y, -0.2);
+const paperSpot = new V3(0.64, DESK_Y, -0.17);
 for (let i = 0; i < 3; i++) {
   const s = mesh(new THREE.PlaneGeometry(PAPER.w, PAPER.h), mat.paper, { cast: false });
   s.rotation.set(-Math.PI / 2, 0, -0.18 + i * 0.07);
@@ -296,7 +546,7 @@ const sheetRest = { pos: sheet.position.clone(), quat: sheet.quaternion.clone() 
 {
   const pen = mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.14, 12), new THREE.MeshStandardMaterial({ color: 0x1d2b4a, roughness: 0.3, metalness: 0.4 }));
   pen.rotation.set(Math.PI / 2, 0, 0.5);
-  pen.position.set(0.72, DESK_Y + 0.006, -0.17);
+  pen.position.set(0.79, DESK_Y + 0.006, -0.14);
   scene.add(pen);
 }
 
@@ -365,7 +615,7 @@ const dust = (() => {
   const n = 160;
   const pos = new Float32Array(n * 3);
   const r = Math.random;
-  for (let i = 0; i < n; i++) pos.set([-0.8 + r() * 0.6, DESK_Y + 0.05 + r() * 0.5, -0.65 + r() * 0.5], i * 3);
+  for (let i = 0; i < n; i++) pos.set([-0.45 + r() * 0.6, DESK_Y + 0.15 + r() * 0.9, -0.5 + r() * 0.5], i * 3);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffd9a0, size: 0.0035, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -456,12 +706,12 @@ function goTo(key) {
 }
 
 function leanIn(key) {
-  const { screen } = monitors[key];
-  const center = screen.getWorldPosition(new V3());
-  const normal = new V3(0, 0, 1).applyQuaternion(screen.getWorldQuaternion(new Q()));
+  const m = monitors[key];
+  const center = m.center();
+  const normal = m.normal();
   const { vHalf, hHalf } = halfAngles();
-  const fitW = camera.aspect < 1 ? 0.94 : 0.72;
-  const d = Math.max(0.596 / fitW / 2 / Math.tan(hHalf), 0.336 / 0.78 / 2 / Math.tan(vHalf));
+  const fitW = camera.aspect < 1 ? 0.94 : 0.8;
+  const d = Math.max(m.w / fitW / 2 / Math.tan(hHalf), m.h / 0.78 / 2 / Math.tan(vHalf));
   tweenView(center.clone().addScaledVector(normal, d), center, 1.25, () => {
     busy = false;
     showPanel(key);
@@ -700,6 +950,7 @@ renderer.setAnimationLoop(() => {
     degree.position.lerp(target, 1 - Math.exp(-dt * 10));
   }
 
+  if (pcFan && !reduceMotion) pcFan.rotation.x += dt * 9;
   const p = dust.geometry.attributes.position.array;
   for (let i = 0; i < p.length; i += 3) {
     p[i] = dustBase[i] + Math.sin(t * 0.3 + i) * 0.01;

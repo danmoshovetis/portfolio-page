@@ -155,11 +155,20 @@ function addressBar(g, text, bar, pill, ink) {
   g.textAlign = 'left';
 }
 
-export function githubScreen(cfg) {
-  const [c, g] = cv(1280, 720);
+export function githubScreen(cfg, W = 1280, H = 720) {
+  const [c, g] = cv(W, H);
   g.fillStyle = '#0d1117';
-  g.fillRect(0, 0, 1280, 720);
-  addressBar(g, 'github.com/' + cfg.github.handle, '#161b22', '#0d1117', '#8b949e');
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#161b22';
+  g.fillRect(0, 0, W, 70);
+  g.fillStyle = '#0d1117';
+  rr(g, W / 2 - 340, 16, 680, 38, 19);
+  g.fill();
+  g.fillStyle = '#8b949e';
+  g.font = '500 22px Inter, system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.fillText('github.com/' + cfg.github.handle, W / 2, 43);
+  g.textAlign = 'left';
   avatar(g, 210, 235, 110, cfg.initials);
   g.fillStyle = '#e6edf3';
   g.font = '600 38px Inter, system-ui, sans-serif';
@@ -170,31 +179,35 @@ export function githubScreen(cfg) {
   g.fillStyle = '#c9d1d9';
   g.font = '400 21px Inter, system-ui, sans-serif';
   wrap(g, cfg.title, 100, 540, 280, 28);
+  const x0 = 430;
+  const x1 = W - 70;
+  const cols = W > 1500 ? 3 : 2;
+  const cw = (x1 - x0 - (cols - 1) * 20) / cols;
   g.fillStyle = '#e6edf3';
   g.font = '600 26px Inter, system-ui, sans-serif';
-  g.fillText('Repositories', 430, 130);
-  for (let i = 0; i < 4; i++) {
-    const x = 430 + (i % 2) * 400;
-    const y = 160 + Math.floor(i / 2) * 170;
+  g.fillText('Repositories', x0, 130);
+  for (let i = 0; i < cols * 2; i++) {
+    const x = x0 + (i % cols) * (cw + 20);
+    const y = 160 + Math.floor(i / cols) * 170;
     g.strokeStyle = '#30363d';
     g.lineWidth = 2;
-    rr(g, x, y, 380, 150, 10);
+    rr(g, x, y, cw, 150, 10);
     g.stroke();
     g.fillStyle = '#21262d';
-    rr(g, x + 24, y + 30, 170, 18, 9);
+    rr(g, x + 24, y + 30, cw * 0.45, 18, 9);
     g.fill();
-    rr(g, x + 24, y + 68, 300, 12, 6);
+    rr(g, x + 24, y + 68, cw * 0.78, 12, 6);
     g.fill();
-    rr(g, x + 24, y + 92, 240, 12, 6);
+    rr(g, x + 24, y + 92, cw * 0.62, 12, 6);
     g.fill();
   }
   g.fillStyle = '#238636';
-  rr(g, 430, 545, 780, 90, 14);
+  rr(g, x0, H - 175, x1 - x0, 90, 14);
   g.fill();
   g.fillStyle = '#fff';
   g.font = '600 32px Inter, system-ui, sans-serif';
   g.textAlign = 'center';
-  g.fillText('Open my GitHub profile', 820, 601);
+  g.fillText('Open my GitHub profile', (x0 + x1) / 2, H - 119);
   return tex(c);
 }
 
@@ -393,5 +406,110 @@ export function diploma(cfg) {
   g.fillText('Chair, Board of Trustees', 1270, 1080);
   seal(g, 825, 1020, 115);
   g.textAlign = 'left';
+  return tex(c);
+}
+
+// Desk mat with topographic contour lines (light lines on black).
+export function topoMat() {
+  const W = 2048, H = 720;
+  const [c, g] = cv(W, H);
+  const img = g.createImageData(W, H);
+  const d = img.data;
+  const f = (x, y) =>
+    Math.sin(x * 0.0042 + Math.sin(y * 0.006) * 1.6) * 1.1 +
+    Math.sin(y * 0.0071 + Math.cos(x * 0.0033) * 1.9) * 0.9 +
+    Math.sin((x + y) * 0.0025 + 1.3) * 0.7 +
+    Math.cos(Math.hypot(x - 1300, y - 300) * 0.011) * 0.5;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const v = f(x, y) * 3.2;
+      const fr = v - Math.floor(v);
+      const line = fr < 0.045 || fr > 0.955;
+      const i = (y * W + x) * 4;
+      const base = 18;
+      const val = line ? 92 : base;
+      d[i] = val; d[i + 1] = val; d[i + 2] = val + (line ? 4 : 2); d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  g.strokeStyle = '#2a2a2e';
+  g.lineWidth = 10;
+  rr(g, 5, 5, W - 10, H - 10, 26);
+  g.stroke();
+  return tex(c);
+}
+
+export function hexPanel(bg = '#eeeeec', hole = '#9a9a9a') {
+  const [c, g] = cv(512, 512);
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 512, 512);
+  g.fillStyle = hole;
+  const s = 16;
+  for (let row = 0, y = 8; y < 520; row++, y += s * 0.87) {
+    for (let x = row % 2 ? s / 2 : 0; x < 520; x += s) {
+      g.beginPath();
+      g.arc(x, y, 5.2, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  const t = tex(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+export function slotGrille() {
+  const [c, g] = cv(512, 512);
+  g.fillStyle = '#ecebe8';
+  g.fillRect(0, 0, 512, 512);
+  g.fillStyle = '#8d8c88';
+  for (let col = 0; col < 2; col++) {
+    for (let y = 30; y < 490; y += 34) {
+      rr(g, 40 + col * 230, y, 200, 12, 6);
+      g.fill();
+    }
+  }
+  return tex(c);
+}
+
+export function topMesh() {
+  const [c, g] = cv(256, 256);
+  g.fillStyle = '#2b2d31';
+  g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#17181b';
+  for (let y = 2; y < 256; y += 5) for (let x = (y % 10) ? 2 : 4.5; x < 256; x += 5) g.fillRect(x, y, 2, 2);
+  const t = tex(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(4, 4);
+  return t;
+}
+
+// Round LCD on the AIO pump head.
+export function pumpScreen(temp = 26) {
+  const [c, g] = cv(512, 512);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 512, 512);
+  const bg = g.createRadialGradient(256, 230, 20, 256, 256, 256);
+  bg.addColorStop(0, '#1f6b73');
+  bg.addColorStop(1, '#0a2a30');
+  g.fillStyle = bg;
+  g.beginPath();
+  g.arc(256, 256, 250, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = 'rgba(120,230,230,0.35)';
+  g.lineWidth = 14;
+  g.beginPath();
+  g.arc(256, 256, 205, Math.PI * 0.75, Math.PI * 2.25);
+  g.stroke();
+  g.strokeStyle = '#7ef0e6';
+  g.beginPath();
+  g.arc(256, 256, 205, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * (temp / 100)));
+  g.stroke();
+  g.fillStyle = '#ffffff';
+  g.textAlign = 'center';
+  g.font = '600 150px Inter, system-ui, sans-serif';
+  g.fillText(temp + '°', 270, 300);
+  g.font = '500 34px Inter, system-ui, sans-serif';
+  g.fillStyle = '#9fe9e3';
+  g.fillText('Liquid', 256, 360);
   return tex(c);
 }
