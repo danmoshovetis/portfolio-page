@@ -7,7 +7,7 @@ import { activityFromEvents } from '../src/github-data.js';
 const LOGIN = process.env.GH_LOGIN || 'danmoshovetis';
 const TOKEN = process.env.GITHUB_TOKEN || '';
 const API = 'https://api.github.com';
-const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'desk-portfolio', ...(TOKEN && { Authorization: `Bearer ${TOKEN}` }) };
+const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'portfolio-page', ...(TOKEN && { Authorization: `Bearer ${TOKEN}` }) };
 
 async function get(path, accept) {
   const r = await fetch(API + path, { headers: accept ? { ...headers, Accept: accept } : headers });

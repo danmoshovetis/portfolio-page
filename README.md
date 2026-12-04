@@ -1,6 +1,8 @@
-# desk-portfolio
+# portfolio-page
 
-Personal site for Daniel Moshovetis: a first-person desk scene built with Three.js.
+Personal website to showcase my skills and work/education history: a first-person desk scene built with Three.js.
+
+Live: https://danmoshovetis.github.io/portfolio-page/
 
 - Left monitor: lean in, open GitHub
 - Right monitor: lean in, open LinkedIn
