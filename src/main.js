@@ -774,7 +774,8 @@ const SURFACES = {};
   SURFACES.wallShelf = { y: SY, x: [SX - SW / 2 + 0.02, SX + SW / 2 - 0.02], z: WALL_Z + SD / 2 };
 
   // Slim bookshelf standing to the left of the desk, against the wall.
-  const BW = 0.36, BD = 0.26, BH = 1.62, PT = 0.022, BX = -1.13;
+  // Top sits just below the middle of the degree frame (y 1.5); moved left so the upper shelves clear the desk.
+  const BW = 0.36, BD = 0.26, BH = 1.45, PT = 0.022, BX = -1.36;
   const bz = WALL_Z + BD / 2 + 0.005;
   const bs = new THREE.Group();
   for (const sx of [-1, 1]) {
@@ -791,7 +792,7 @@ const SURFACES = {};
   const back = box(BW - 2 * PT, BH - PT, 0.006, new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.8 }));
   back.position.set(0, (BH - PT) / 2, -BD / 2 + 0.003);
   bs.add(back);
-  const levels = [0.07, 0.37, 0.67, 0.97, 1.27];
+  const levels = [0.07, 0.34, 0.61, 0.88, 1.15];
   SURFACES.bookshelf = [];
   for (const ly of levels) {
     const p = box(BW - 2 * PT, PT, BD - 0.01, darkWood);
@@ -819,6 +820,85 @@ const SURFACES = {};
       area.rotation.x = -Math.PI / 2;
       bs.add(area);
     }
+  }
+
+  // Second shelf down: standing frame with the NASA internship certificate.
+  {
+    const ly = levels[3] + PT;
+    const fw = 0.22, fh = 0.17, fb = 0.014, fd = 0.012;
+    const frame = new THREE.Group();
+    const black = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.45 });
+    for (const [w, h, x, y] of [[fw, fb, 0, fh / 2 - fb / 2], [fw, fb, 0, -fh / 2 + fb / 2], [fb, fh - 2 * fb, -fw / 2 + fb / 2, 0], [fb, fh - 2 * fb, fw / 2 - fb / 2, 0]]) {
+      const p = box(w, h, fd, black, 0.002);
+      p.position.set(x, y, 0);
+      frame.add(p);
+    }
+    const certMat = new THREE.MeshStandardMaterial({ map: T.nasaCert(CONFIG), roughness: 0.85 });
+    const cert = new THREE.Mesh(new THREE.PlaneGeometry(fw - 2 * fb, fh - 2 * fb), certMat);
+    cert.position.z = -0.001;
+    frame.add(cert);
+    const backBoard = box(fw - 0.004, fh - 0.004, 0.003, new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.9 }));
+    backBoard.position.z = -fd / 2;
+    frame.add(backBoard);
+    const easel = box(0.03, fh * 0.75, 0.004, black);
+    easel.position.set(0, -fh * 0.15, -0.035);
+    easel.rotation.x = -0.35;
+    frame.add(easel);
+    frame.position.set(0.01, ly + fh / 2 + 0.002, 0.02);
+    frame.rotation.set(-0.12, 0.12, 0);
+    bs.add(frame);
+    if (CONFIG.nasaCert && CONFIG.nasaCert.image) {
+      new THREE.TextureLoader().load(CONFIG.nasaCert.image, (t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        certMat.map = t;
+        certMat.needsUpdate = true;
+      });
+    }
+  }
+
+  // Top shelf: small lucky bamboo in a white ceramic pot.
+  {
+    const ly = levels[4] + PT;
+    const g = new THREE.Group();
+    const pot = mesh(new THREE.CylinderGeometry(0.038, 0.032, 0.06, 32), new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.35 }));
+    pot.position.y = 0.03;
+    g.add(pot);
+    const pebbles = mesh(new THREE.CircleGeometry(0.035, 24), new THREE.MeshStandardMaterial({ color: 0x8a8478, roughness: 0.95 }));
+    pebbles.rotation.x = -Math.PI / 2;
+    pebbles.position.y = 0.056;
+    g.add(pebbles);
+    const stalkMat = new THREE.MeshStandardMaterial({ color: 0x7a9a3c, roughness: 0.55 });
+    const nodeMat = new THREE.MeshStandardMaterial({ color: 0x5c7a2a, roughness: 0.6 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7f35, roughness: 0.6, side: THREE.DoubleSide });
+    const leafGeo = new THREE.SphereGeometry(1, 12, 8);
+    for (const [x, z, h, lean] of [[-0.012, 0.004, 0.2, -0.05], [0.013, -0.006, 0.16, 0.06], [0.002, 0.014, 0.12, 0.02]]) {
+      const st = new THREE.Group();
+      const stalk = mesh(new THREE.CylinderGeometry(0.0055, 0.006, h, 12), stalkMat);
+      stalk.position.y = h / 2;
+      st.add(stalk);
+      for (let y = 0.04; y < h - 0.01; y += 0.04) {
+        const node = mesh(new THREE.TorusGeometry(0.006, 0.0012, 6, 16), nodeMat);
+        node.rotation.x = Math.PI / 2;
+        node.position.y = y;
+        st.add(node);
+      }
+      for (let i = 0; i < 4; i++) {
+        const leaf = mesh(leafGeo, leafMat);
+        leaf.scale.set(0.006, 0.0012, 0.03);
+        const a = (i / 4) * Math.PI * 2 + x * 40;
+        leaf.position.set(Math.cos(a) * 0.018, h + 0.004 + (i % 2) * 0.008, Math.sin(a) * 0.018);
+        leaf.rotation.set(0.5, -a + Math.PI / 2, 0);
+        st.add(leaf);
+      }
+      st.position.set(x, 0.05, z);
+      st.rotation.z = lean;
+      g.add(st);
+    }
+    g.position.set(-0.05, ly, 0.02);
+    bs.add(g);
+  }
+
+  {
     const fillL = new THREE.PointLight(0xffc48a, 1.1, 2.6, 2);
     fillL.position.set(BX + 0.12, 0.95, bz + 0.4);
     scene.add(fillL);

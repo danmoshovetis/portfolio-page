@@ -35,6 +35,11 @@ export const CONFIG = {
     link: '',
   },
 
+  // NASA KSC internship completion certificate, shown in the frame on the bookshelf.
+  nasaCert: {
+    image: '', // e.g. 'assets/nasa-cert.png'
+  },
+
   experience: [
     {
       role: 'Robotic Application Engineer I',

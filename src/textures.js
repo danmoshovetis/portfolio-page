@@ -513,3 +513,47 @@ export function pumpScreen(temp = 26) {
   g.fillText('Liquid', 256, 360);
   return tex(c);
 }
+
+// Placeholder for the NASA internship certificate (replaced by CONFIG.nasaCert.image).
+export function nasaCert(cfg) {
+  const [c, g] = cv(1100, 850);
+  g.fillStyle = '#f7f4ec';
+  g.fillRect(0, 0, 1100, 850);
+  g.strokeStyle = '#0b3d91';
+  g.lineWidth = 14;
+  g.strokeRect(36, 36, 1028, 778);
+  g.strokeStyle = '#c8102e';
+  g.lineWidth = 3;
+  g.strokeRect(62, 62, 976, 726);
+  g.textAlign = 'center';
+  g.fillStyle = '#0b3d91';
+  g.font = '600 34px Inter, system-ui, sans-serif';
+  g.fillText('NASA KENNEDY SPACE CENTER', 550, 165);
+  g.fillStyle = '#222';
+  g.font = 'italic 64px "EB Garamond", Georgia, serif';
+  g.fillText('Certificate of Completion', 550, 275);
+  g.font = 'italic 30px "EB Garamond", Georgia, serif';
+  g.fillStyle = '#444';
+  g.fillText('presented to', 550, 345);
+  g.fillStyle = '#111';
+  g.font = '96px "Pinyon Script", cursive';
+  g.fillText(cfg.name, 550, 455);
+  g.fillStyle = '#333';
+  g.font = '32px "EB Garamond", Georgia, serif';
+  g.fillText('for completing the Digital Transformation Internship', 550, 540);
+  g.font = 'italic 28px "EB Garamond", Georgia, serif';
+  g.fillText('January – May 2023', 550, 590);
+  g.strokeStyle = '#444';
+  g.lineWidth = 2;
+  for (const x of [300, 800]) {
+    g.beginPath();
+    g.moveTo(x - 160, 715);
+    g.lineTo(x + 160, 715);
+    g.stroke();
+  }
+  g.fillStyle = '#9a9488';
+  g.font = '20px Inter, system-ui, sans-serif';
+  g.fillText('Placeholder: set nasaCert.image in src/config.js', 550, 770);
+  g.textAlign = 'left';
+  return tex(c);
+}
