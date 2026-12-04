@@ -1,0 +1,397 @@
+import * as THREE from 'three';
+
+const cv = (w, h) => {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext('2d')];
+};
+
+const tex = (c) => {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+};
+
+const rng = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+function rr(g, x, y, w, h, r) {
+  g.beginPath();
+  g.roundRect(x, y, w, h, r);
+}
+
+function wrap(g, text, x, y, maxW, lh) {
+  let line = '';
+  for (const word of text.split(' ')) {
+    const test = line ? line + ' ' + word : word;
+    if (g.measureText(test).width > maxW && line) {
+      g.fillText(line, x, y);
+      line = word;
+      y += lh;
+    } else line = test;
+  }
+  if (line) {
+    g.fillText(line, x, y);
+    y += lh;
+  }
+  return y;
+}
+
+export function wood(base = '#7a5434', seed = 7, repeat = [1, 1]) {
+  const [c, g] = cv(1024, 512);
+  g.fillStyle = base;
+  g.fillRect(0, 0, 1024, 512);
+  const r = rng(seed);
+  for (let i = 0; i < 260; i++) {
+    const y = r() * 512;
+    const a = 0.03 + r() * 0.09;
+    const dark = r() < 0.62;
+    g.strokeStyle = dark ? `rgba(35,18,8,${a})` : `rgba(255,222,175,${a * 0.55})`;
+    g.lineWidth = 0.6 + r() * 2.6;
+    const amp = 2 + r() * 7;
+    const f = 0.003 + r() * 0.01;
+    const ph = r() * 6.28;
+    g.beginPath();
+    for (let x = 0; x <= 1024; x += 16) {
+      const yy = y + Math.sin(x * f + ph) * amp;
+      x ? g.lineTo(x, yy) : g.moveTo(x, yy);
+    }
+    g.stroke();
+  }
+  const t = tex(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(...repeat);
+  return t;
+}
+
+export function wall() {
+  const [c, g] = cv(512, 512);
+  g.fillStyle = '#2c3430';
+  g.fillRect(0, 0, 512, 512);
+  const r = rng(3);
+  for (let i = 0; i < 9000; i++) {
+    g.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.025)';
+    g.fillRect(r() * 512, r() * 512, 1.5, 1.5);
+  }
+  const t = tex(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(6, 3);
+  return t;
+}
+
+export function windowNight() {
+  const [c, g] = cv(512, 640);
+  const sky = g.createLinearGradient(0, 0, 0, 640);
+  sky.addColorStop(0, '#0a1430');
+  sky.addColorStop(0.7, '#1b2d55');
+  sky.addColorStop(1, '#2b3b62');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 512, 640);
+  const r = rng(11);
+  for (let i = 0; i < 70; i++) {
+    g.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.6})`;
+    g.fillRect(r() * 512, r() * 380, 1.6, 1.6);
+  }
+  const moon = g.createRadialGradient(380, 120, 4, 380, 120, 70);
+  moon.addColorStop(0, 'rgba(255,248,225,1)');
+  moon.addColorStop(0.35, 'rgba(255,248,225,0.9)');
+  moon.addColorStop(0.4, 'rgba(255,248,225,0.15)');
+  moon.addColorStop(1, 'rgba(255,248,225,0)');
+  g.fillStyle = moon;
+  g.fillRect(300, 40, 160, 160);
+  let x = -10;
+  while (x < 520) {
+    const w = 40 + r() * 70;
+    const h = 90 + r() * 200;
+    g.fillStyle = '#0b0f1c';
+    g.fillRect(x, 640 - h, w, h);
+    for (let wy = 640 - h + 12; wy < 630; wy += 18) {
+      for (let wx = x + 8; wx < x + w - 8; wx += 14) {
+        if (r() < 0.22) {
+          g.fillStyle = `rgba(255,${190 + r() * 40},${110 + r() * 50},${0.6 + r() * 0.4})`;
+          g.fillRect(wx, wy, 6, 8);
+        }
+      }
+    }
+    x += w + 4;
+  }
+  return tex(c);
+}
+
+function avatar(g, cx, cy, rad, initials, ring) {
+  if (ring) {
+    g.fillStyle = ring;
+    g.beginPath();
+    g.arc(cx, cy, rad + 8, 0, Math.PI * 2);
+    g.fill();
+  }
+  const grd = g.createLinearGradient(cx - rad, cy - rad, cx + rad, cy + rad);
+  grd.addColorStop(0, '#3a6ea5');
+  grd.addColorStop(1, '#1f3f66');
+  g.fillStyle = grd;
+  g.beginPath();
+  g.arc(cx, cy, rad, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#fff';
+  g.font = `600 ${rad * 0.75}px Inter, system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(initials, cx, cy + 2);
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+}
+
+function addressBar(g, text, bar, pill, ink) {
+  g.fillStyle = bar;
+  g.fillRect(0, 0, 1280, 70);
+  g.fillStyle = pill;
+  rr(g, 300, 16, 680, 38, 19);
+  g.fill();
+  g.fillStyle = ink;
+  g.font = '500 22px Inter, system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.fillText(text, 640, 43);
+  g.textAlign = 'left';
+}
+
+export function githubScreen(cfg) {
+  const [c, g] = cv(1280, 720);
+  g.fillStyle = '#0d1117';
+  g.fillRect(0, 0, 1280, 720);
+  addressBar(g, 'github.com/' + cfg.github.handle, '#161b22', '#0d1117', '#8b949e');
+  avatar(g, 210, 235, 110, cfg.initials);
+  g.fillStyle = '#e6edf3';
+  g.font = '600 38px Inter, system-ui, sans-serif';
+  wrap(g, cfg.name, 100, 405, 280, 44);
+  g.fillStyle = '#8b949e';
+  g.font = '400 26px Inter, system-ui, sans-serif';
+  g.fillText(cfg.github.handle, 100, 495);
+  g.fillStyle = '#c9d1d9';
+  g.font = '400 21px Inter, system-ui, sans-serif';
+  wrap(g, cfg.title, 100, 540, 280, 28);
+  g.fillStyle = '#e6edf3';
+  g.font = '600 26px Inter, system-ui, sans-serif';
+  g.fillText('Repositories', 430, 130);
+  for (let i = 0; i < 4; i++) {
+    const x = 430 + (i % 2) * 400;
+    const y = 160 + Math.floor(i / 2) * 170;
+    g.strokeStyle = '#30363d';
+    g.lineWidth = 2;
+    rr(g, x, y, 380, 150, 10);
+    g.stroke();
+    g.fillStyle = '#21262d';
+    rr(g, x + 24, y + 30, 170, 18, 9);
+    g.fill();
+    rr(g, x + 24, y + 68, 300, 12, 6);
+    g.fill();
+    rr(g, x + 24, y + 92, 240, 12, 6);
+    g.fill();
+  }
+  g.fillStyle = '#238636';
+  rr(g, 430, 545, 780, 90, 14);
+  g.fill();
+  g.fillStyle = '#fff';
+  g.font = '600 32px Inter, system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.fillText('Open my GitHub profile', 820, 601);
+  return tex(c);
+}
+
+export function linkedinScreen(cfg) {
+  const [c, g] = cv(1280, 720);
+  g.fillStyle = '#f4f2ee';
+  g.fillRect(0, 0, 1280, 720);
+  const addr = cfg.linkedin.handle ? 'linkedin.com/in/' + cfg.linkedin.handle : 'linkedin.com';
+  addressBar(g, addr, '#ffffff', '#eef3f8', '#56687a');
+  g.save();
+  rr(g, 140, 100, 1000, 470, 16);
+  g.fillStyle = '#ffffff';
+  g.fill();
+  g.clip();
+  const band = g.createLinearGradient(140, 100, 1140, 250);
+  band.addColorStop(0, '#7f9cad');
+  band.addColorStop(1, '#c4d3dc');
+  g.fillStyle = band;
+  g.fillRect(140, 100, 1000, 150);
+  g.restore();
+  avatar(g, 275, 250, 95, cfg.initials, '#ffffff');
+  g.fillStyle = '#1d1d1d';
+  g.font = '600 42px Inter, system-ui, sans-serif';
+  g.fillText(cfg.name, 175, 410);
+  g.fillStyle = '#404040';
+  g.font = '400 26px Inter, system-ui, sans-serif';
+  g.fillText(`${cfg.title} at ${cfg.company}`, 175, 452);
+  g.fillStyle = '#6b6b6b';
+  g.font = '400 22px Inter, system-ui, sans-serif';
+  g.fillText(cfg.location, 175, 490);
+  g.fillStyle = '#e8e6e1';
+  rr(g, 760, 400, 320, 14, 7);
+  g.fill();
+  rr(g, 760, 430, 260, 14, 7);
+  g.fill();
+  rr(g, 760, 460, 290, 14, 7);
+  g.fill();
+  g.fillStyle = '#0a66c2';
+  rr(g, 140, 600, 1000, 80, 40);
+  g.fill();
+  g.fillStyle = '#fff';
+  g.font = '600 30px Inter, system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.fillText('Open my LinkedIn profile', 640, 651);
+  return tex(c);
+}
+
+export function resume(cfg) {
+  const [c, g] = cv(1275, 1650);
+  const L = 110;
+  const R = 1275 - 110;
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 1275, 1650);
+  g.fillStyle = '#111';
+  g.font = '700 64px Inter, system-ui, sans-serif';
+  g.fillText(cfg.name, L, 175);
+  g.fillStyle = '#444';
+  g.font = '400 27px Inter, system-ui, sans-serif';
+  g.fillText(`${cfg.title} · ${cfg.location}`, L, 222);
+  g.fillStyle = '#2a5db0';
+  g.font = '400 23px Inter, system-ui, sans-serif';
+  const links = ['github.com/' + cfg.github.handle];
+  if (cfg.linkedin.handle) links.push('linkedin.com/in/' + cfg.linkedin.handle);
+  g.fillText(links.join('   ·   '), L, 262);
+  g.fillStyle = '#d6d6d6';
+  g.fillRect(L, 295, R - L, 2);
+
+  let y = 360;
+  g.fillStyle = '#111';
+  g.font = '700 30px Inter, system-ui, sans-serif';
+  g.fillText('Experience', L, y);
+  y += 56;
+  for (const e of cfg.experience) {
+    g.fillStyle = '#111';
+    g.font = '700 26px Inter, system-ui, sans-serif';
+    g.fillText(e.role, L, y);
+    g.fillStyle = '#555';
+    g.font = '400 22px Inter, system-ui, sans-serif';
+    g.textAlign = 'right';
+    g.fillText(e.dates, R, y);
+    g.textAlign = 'left';
+    y += 34;
+    g.fillStyle = '#333';
+    g.font = 'italic 400 23px Inter, system-ui, sans-serif';
+    g.fillText(`${e.org}, ${e.where}`, L, y);
+    y += 38;
+    g.fillStyle = '#2b2b2b';
+    g.font = '400 22px Inter, system-ui, sans-serif';
+    for (const b of e.bullets) {
+      g.fillText('•', L + 6, y);
+      y = wrap(g, b, L + 32, y, R - L - 32, 31);
+      y += 4;
+    }
+    y += 30;
+  }
+  g.fillStyle = '#111';
+  g.font = '700 30px Inter, system-ui, sans-serif';
+  g.fillText('Education', L, y + 10);
+  y += 64;
+  g.font = '700 26px Inter, system-ui, sans-serif';
+  g.fillText(cfg.degree.school, L, y);
+  if (cfg.degree.year) {
+    g.fillStyle = '#555';
+    g.font = '400 22px Inter, system-ui, sans-serif';
+    g.textAlign = 'right';
+    g.fillText(cfg.degree.year, R, y);
+    g.textAlign = 'left';
+  }
+  if (cfg.degree.title) {
+    y += 34;
+    g.fillStyle = '#333';
+    g.font = 'italic 400 23px Inter, system-ui, sans-serif';
+    g.fillText(cfg.degree.title, L, y);
+  }
+  g.fillStyle = '#9a9a9a';
+  g.font = '400 18px Inter, system-ui, sans-serif';
+  g.fillText('Preview drawn from src/config.js. Set resume.pdf to link the real file.', L, 1590);
+  return tex(c);
+}
+
+function seal(g, cx, cy, rOut) {
+  g.fillStyle = '#b8872b';
+  g.beginPath();
+  const n = 48;
+  for (let i = 0; i <= n * 2; i++) {
+    const a = (i / (n * 2)) * Math.PI * 2;
+    const rr2 = i % 2 ? rOut : rOut * 0.9;
+    const x = cx + Math.cos(a) * rr2;
+    const y = cy + Math.sin(a) * rr2;
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  }
+  g.fill();
+  const grd = g.createRadialGradient(cx - rOut * 0.3, cy - rOut * 0.3, 4, cx, cy, rOut * 0.85);
+  grd.addColorStop(0, '#f2d58a');
+  grd.addColorStop(1, '#b07d22');
+  g.fillStyle = grd;
+  g.beginPath();
+  g.arc(cx, cy, rOut * 0.8, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = 'rgba(120,80,15,0.6)';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc(cx, cy, rOut * 0.62, 0, Math.PI * 2);
+  g.stroke();
+}
+
+export function diploma(cfg) {
+  const [c, g] = cv(1650, 1275);
+  g.fillStyle = '#f5efe0';
+  g.fillRect(0, 0, 1650, 1275);
+  g.strokeStyle = '#1f2a44';
+  g.lineWidth = 10;
+  g.strokeRect(50, 50, 1550, 1175);
+  g.strokeStyle = '#b8872b';
+  g.lineWidth = 3;
+  g.strokeRect(78, 78, 1494, 1119);
+  g.textAlign = 'center';
+  g.fillStyle = '#1b2033';
+  g.font = '96px "UnifrakturMaguntia", serif';
+  g.fillText(cfg.degree.school, 825, 260);
+  g.font = 'italic 36px "EB Garamond", Georgia, serif';
+  g.fillStyle = '#333';
+  g.fillText('upon the recommendation of the faculty has conferred upon', 825, 360);
+  g.fillStyle = '#111';
+  g.font = '120px "Pinyon Script", cursive';
+  g.fillText(cfg.name, 825, 530);
+  g.font = 'italic 36px "EB Garamond", Georgia, serif';
+  g.fillStyle = '#333';
+  g.fillText('the degree of', 825, 620);
+  if (cfg.degree.title) {
+    g.fillStyle = '#111';
+    g.font = '58px "EB Garamond", Georgia, serif';
+    g.fillText(cfg.degree.title, 825, 715);
+  } else {
+    g.fillStyle = '#9b927e';
+    g.font = 'italic 44px "EB Garamond", Georgia, serif';
+    g.fillText('degree title from src/config.js', 825, 715);
+  }
+  g.fillStyle = '#333';
+  g.font = 'italic 32px "EB Garamond", Georgia, serif';
+  g.fillText('with all the rights, honors and privileges thereunto appertaining', 825, 800);
+  if (cfg.degree.year) {
+    g.font = '34px "EB Garamond", Georgia, serif';
+    g.fillText(cfg.degree.year, 825, 860);
+  }
+  g.strokeStyle = '#333';
+  g.lineWidth = 2;
+  for (const x of [380, 1270]) {
+    g.beginPath();
+    g.moveTo(x - 220, 1040);
+    g.lineTo(x + 220, 1040);
+    g.stroke();
+  }
+  g.font = '26px "EB Garamond", Georgia, serif';
+  g.fillText('President', 380, 1080);
+  g.fillText('Chair, Board of Trustees', 1270, 1080);
+  seal(g, 825, 1020, 115);
+  g.textAlign = 'left';
+  return tex(c);
+}
