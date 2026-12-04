@@ -85,7 +85,7 @@ def build():
         "Fixed remaining gaps and tested the app end to end for the cutover from the legacy containerized Python tool; "
         "own the teleoperation control UI for a new dual-payload robot.",
         "Built 12 daily-refreshed Tableau dashboards on Snowflake (SQL) across 30+ sites for the teleoperations team, "
-        "leadership and our largest customer; one replaced an hourly manual suspect-case tally (about 4–8 operator-hours a day).",
+        "leadership and our largest customer; one replaced an hourly manual suspect-case tally (about 8 operator-hours a day).",
     ], W)
     st += role("Software Engineer Intern", "Aug 2024 – Mar 2025", "Limbitless Solutions Inc", "Orlando, FL", [
         "Built and deployed a full-stack room reservation system used by 60+ employees to schedule meetings across three "
