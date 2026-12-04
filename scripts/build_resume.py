@@ -80,12 +80,12 @@ def build():
 
     st += section("Experience", W)
     st += role("Robotics Application Engineer", "Sep 2025 – Present", "Symbotic", "Wilmington, MA", [
-        "Support the Next.js teleoperations web app that 50+ operators use around the clock to remotely recover about "
-        "2,800 robots a day across 30+ US and Mexico sites, each one avoiding a level shutdown for a manual extraction.",
+        "Support the Next.js teleoperations web app that dozens of operators use around the clock to remotely recover "
+        "thousands of robots a day at sites across the US and Mexico, avoiding level shutdowns for manual extractions.",
         "Fixed remaining gaps and tested the app end to end for the cutover from the legacy containerized Python tool; "
-        "own the teleoperation control UI for a new dual-payload robot.",
-        "Built 12 daily-refreshed Tableau dashboards on Snowflake (SQL) across 30+ sites for the teleoperations team, "
-        "leadership and our largest customer; one replaced an hourly manual suspect-case tally (about 8 operator-hours a day).",
+        "own the teleoperation control UI for a new robot variant.",
+        "Built Tableau dashboards on Snowflake (SQL), refreshed daily across all sites, for the teleoperations team, "
+        "leadership and customers; one replaced a manual hourly suspect-case tally done by operators.",
     ], W)
     st += role("Software Engineer Intern", "Aug 2024 – Mar 2025", "Limbitless Solutions Inc", "Orlando, FL", [
         "Built and deployed a full-stack room reservation system used by 60+ employees to schedule meetings across three "

@@ -48,9 +48,9 @@ export const CONFIG = {
       where: 'Wilmington, MA',
       dates: 'Sep 2025 – Present',
       bullets: [
-        'Support 50+ operators using the Next.js teleoperations web app to remotely recover about 2,800 robots a day across 30+ sites in the US and Mexico.',
-        'Tested and closed the gaps in the move off the legacy Python tool; own the teleop control UI for a new dual-payload robot.',
-        'Built 12 daily-refreshed Tableau dashboards on Snowflake/SQL covering all 30+ sites, used by the teleop team, leadership and our largest customer.',
+        'Support the Next.js teleoperations web app dozens of operators use to remotely recover thousands of robots a day at sites across the US and Mexico.',
+        'Tested and closed the gaps in the move off the legacy Python tool; own the teleop control UI for a new robot variant.',
+        'Built daily-refreshed Tableau dashboards on Snowflake/SQL for the teleop team, leadership and customers.',
       ],
     },
     {
