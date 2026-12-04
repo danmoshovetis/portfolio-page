@@ -738,10 +738,28 @@ const degree = new THREE.Group();
   backing.rotation.y = Math.PI;
   backing.position.z = -d / 2 + 0.001;
   degree.add(backing);
-  const wire = mesh(new THREE.TorusGeometry(0.12, 0.0015, 6, 32, Math.PI * 0.7), mat.metal);
-  wire.rotation.set(0, Math.PI, Math.PI * 0.15 + Math.PI);
-  wire.position.set(0, 0.03, -d / 2 - 0.002);
-  degree.add(wire);
+  // Hanging hardware on the back: a D-ring on each side rail and a wire that peaks in the
+  // middle, the shape it takes when hung on a nail.
+  const zb = -d / 2 - 0.003;
+  const ringX = w / 2 - b / 2;
+  const ringY = h * 0.18;
+  for (const sx of [-1, 1]) {
+    const ring = mesh(new THREE.TorusGeometry(0.007, 0.0016, 8, 20, Math.PI), mat.metal);
+    ring.rotation.z = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+    ring.position.set(sx * ringX, ringY, zb);
+    degree.add(ring);
+    const plate = box(0.01, 0.018, 0.002, mat.metal);
+    plate.position.set(sx * ringX, ringY, zb + 0.0015);
+    degree.add(plate);
+  }
+  const wireCurve = new THREE.CatmullRomCurve3([
+    new V3(-ringX + 0.006, ringY, zb),
+    new V3(-ringX * 0.5, ringY + 0.03, zb - 0.001),
+    new V3(0, ringY + 0.045, zb - 0.002),
+    new V3(ringX * 0.5, ringY + 0.03, zb - 0.001),
+    new V3(ringX - 0.006, ringY, zb),
+  ]);
+  degree.add(mesh(new THREE.TubeGeometry(wireCurve, 48, 0.0012, 6, false), mat.metal));
   if (CONFIG.degree.image) {
     new THREE.TextureLoader().load(CONFIG.degree.image, (t) => {
       t.colorSpace = THREE.SRGBColorSpace;
@@ -850,10 +868,19 @@ const SURFACES = {};
     const backBoard = box(fw - 0.004, fh - 0.004, 0.003, new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.9 }));
     backBoard.position.z = -fd / 2;
     frame.add(backBoard);
-    const easel = box(0.03, fh * 0.75, 0.004, black);
-    easel.position.set(0, -fh * 0.15, -0.035);
-    easel.rotation.x = -0.28;
+    // Easel leg: hinged high on the back board, angled back and down so its foot sits on the
+    // shelf at the same level as the frame's bottom edge.
+    const hinge = new V3(0, fh * 0.18, -fd / 2 - 0.002);
+    const foot = new V3(0, -fh / 2, -fd / 2 - 0.065);
+    const legDir = foot.clone().sub(hinge);
+    const legLen = legDir.length();
+    const easel = box(0.028, legLen, 0.004, black, 0.0015);
+    easel.position.copy(hinge).lerp(foot, 0.5);
+    easel.quaternion.setFromUnitVectors(new V3(0, 1, 0), legDir.normalize());
     frame.add(easel);
+    const hingeBlock = box(0.034, 0.012, 0.004, black);
+    hingeBlock.position.copy(hinge).add(new V3(0, 0, 0.001));
+    frame.add(hingeBlock);
     frame.position.set(-0.05, ly + fh / 2 + 0.002, 0.03);
     frame.rotation.set(-0.04, 0.3, 0);
     bs.add(frame);
