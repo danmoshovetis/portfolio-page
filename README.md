@@ -2,7 +2,7 @@
 
 Personal website to showcase my skills and work/education history: a first-person desk scene built with Three.js.
 
-Live: https://danmoshovetis.github.io/portfolio-page/
+Live: deployed on Vercel from `main` (URL added after the first deploy).
 
 - Left monitor: lean in, open GitHub
 - Right monitor: lean in, open LinkedIn
@@ -36,7 +36,7 @@ Put files in `assets/`.
 ## GitHub screen data
 
 The ultrawide is an interactive GitHub view (repos, README preview, activity, languages).
-It loads live from the GitHub API on the deployed site, and falls back to `data/github.json`,
+It loads live from the GitHub API on the deployed (Vercel) site, and falls back to `data/github.json`,
 which `.github/workflows/refresh-github-data.yml` regenerates every night
 (run it once by hand from the Actions tab after the first push). Locally:
 
@@ -57,4 +57,5 @@ Pin 4–6 repositories on your GitHub profile; pinned ones are shown first.
 
 ## Deploy
 
-GitHub Pages: Settings → Pages → Deploy from branch → `main` / root.
+Vercel, imported from this repo: Framework Preset **Other**, no build command, output directory = root.
+Every push to `main` deploys to production; other branches get preview URLs.
