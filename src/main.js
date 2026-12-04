@@ -775,7 +775,7 @@ const SURFACES = {};
 
   // Slim bookshelf standing to the left of the desk, against the wall.
   // Top sits just below the middle of the degree frame (y 1.5); moved left so the upper shelves clear the desk.
-  const BW = 0.36, BD = 0.26, BH = 1.45, PT = 0.022, BX = -1.36;
+  const BW = 0.36, BD = 0.26, BH = 1.45, PT = 0.022, BX = -1.28;
   const bz = WALL_Z + BD / 2 + 0.005;
   const bs = new THREE.Group();
   for (const sx of [-1, 1]) {
@@ -808,14 +808,14 @@ const SURFACES = {};
   // compartment from above. RectAreaLights face straight down; one soft point light in front
   // carries the glow out into the left side of the room.
   {
-    const ledMat = new THREE.MeshBasicMaterial({ color: 0xffd9a6 });
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0xffe2bd });
     const stripW = BW - 2 * PT - 0.02;
     const undersides = [...levels.slice(1), BH - PT];
     for (const uy of undersides) {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(stripW, 0.003, 0.008), ledMat);
       strip.position.set(0, uy - 0.002, BD / 2 - 0.02);
       bs.add(strip);
-      const area = new THREE.RectAreaLight(0xffc98f, 7, stripW, 0.012);
+      const area = new THREE.RectAreaLight(0xffd2a0, 2.2, stripW, 0.012);
       area.position.set(0, uy - 0.004, BD / 2 - 0.02);
       area.rotation.x = -Math.PI / 2;
       bs.add(area);
@@ -871,7 +871,7 @@ const SURFACES = {};
     const nodeMat = new THREE.MeshStandardMaterial({ color: 0x5c7a2a, roughness: 0.6 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7f35, roughness: 0.6, side: THREE.DoubleSide });
     const leafGeo = new THREE.SphereGeometry(1, 12, 8);
-    for (const [x, z, h, lean] of [[-0.012, 0.004, 0.2, -0.05], [0.013, -0.006, 0.16, 0.06], [0.002, 0.014, 0.12, 0.02]]) {
+    for (const [x, z, h, lean] of [[-0.012, 0.004, 0.145, -0.05], [0.013, -0.006, 0.115, 0.06], [0.002, 0.014, 0.085, 0.02]]) {
       const st = new THREE.Group();
       const stalk = mesh(new THREE.CylinderGeometry(0.0055, 0.006, h, 12), stalkMat);
       stalk.position.y = h / 2;
@@ -899,7 +899,7 @@ const SURFACES = {};
   }
 
   {
-    const fillL = new THREE.PointLight(0xffc48a, 1.1, 2.6, 2);
+    const fillL = new THREE.PointLight(0xffc48a, 0.8, 2.6, 2);
     fillL.position.set(BX + 0.12, 0.95, bz + 0.4);
     scene.add(fillL);
   }
