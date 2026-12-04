@@ -78,6 +78,15 @@ button:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-
 <div id="loading">Setting up the desk…</div>
 <noscript><p style="padding:24px">This page needs JavaScript for the 3D desk. GitHub: <a href="https://github.com/danmoshovetis">github.com/danmoshovetis</a></p></noscript>
 
+<script>
+  // If the scene fails to start, show the error instead of a stuck loading screen.
+  const showErr = (msg) => {
+    const el = document.getElementById('loading');
+    if (el && !el.classList.contains('done')) el.textContent = 'The desk failed to load: ' + msg;
+  };
+  addEventListener('error', (e) => showErr(e.message || 'script error'));
+  addEventListener('unhandledrejection', (e) => showErr(String(e.reason && e.reason.message || e.reason)));
+</script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

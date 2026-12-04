@@ -447,7 +447,7 @@ for (const k in monitors) {
 
 // A 120 mm case fan: square frame with a round duct, curved blades on a hub inside the duct.
 function makeFan(color = 0xf4f3f0) {
-  const S = 0.12, T = 0.025, RH = 0.0565;
+  const S = 0.12, FT = 0.025, RH = 0.0565;
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, side: THREE.DoubleSide });
   const g = new THREE.Group();
   const outline = new THREE.Shape();
@@ -469,20 +469,20 @@ function makeFan(color = 0xf4f3f0) {
     hole.absarc(cx * (h - 0.0075), cy * (h - 0.0075), 0.0022, 0, Math.PI * 2, true);
     outline.holes.push(hole);
   }
-  const frameGeo = new THREE.ExtrudeGeometry(outline, { depth: T, bevelEnabled: false, curveSegments: 48 });
-  frameGeo.translate(0, 0, -T / 2);
+  const frameGeo = new THREE.ExtrudeGeometry(outline, { depth: FT, bevelEnabled: false, curveSegments: 48 });
+  frameGeo.translate(0, 0, -FT / 2);
   g.add(mesh(frameGeo, m));
   // four struts on the back side holding the motor
   for (let i = 0; i < 4; i++) {
     const st = box(0.003, RH, 0.003, m);
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    st.position.set(Math.cos(a) * RH / 2, Math.sin(a) * RH / 2, -T / 2 + 0.002);
+    st.position.set(Math.cos(a) * RH / 2, Math.sin(a) * RH / 2, -FT / 2 + 0.002);
     st.rotation.z = a - Math.PI / 2;
     g.add(st);
   }
   const rotor = new THREE.Group();
   g.add(rotor);
-  const hub = mesh(new THREE.CylinderGeometry(0.02, 0.02, T * 0.8, 32), m);
+  const hub = mesh(new THREE.CylinderGeometry(0.02, 0.02, FT * 0.8, 32), m);
   hub.rotation.x = Math.PI / 2;
   rotor.add(hub);
   const blade = new THREE.Shape();
@@ -768,30 +768,30 @@ const SURFACES = {};
   SURFACES.wallShelf = { y: SY, x: [SX - SW / 2 + 0.02, SX + SW / 2 - 0.02], z: WALL_Z + SD / 2 };
 
   // Slim bookshelf standing to the left of the desk, against the wall.
-  const BW = 0.36, BD = 0.26, BH = 1.62, T = 0.022, BX = -1.13;
+  const BW = 0.36, BD = 0.26, BH = 1.62, PT = 0.022, BX = -1.13;
   const bz = WALL_Z + BD / 2 + 0.005;
   const bs = new THREE.Group();
   for (const sx of [-1, 1]) {
-    const side = box(T, BH, BD, darkWood);
-    side.position.set(sx * (BW / 2 - T / 2), BH / 2, 0);
+    const side = box(PT, BH, BD, darkWood);
+    side.position.set(sx * (BW / 2 - PT / 2), BH / 2, 0);
     bs.add(side);
   }
-  const topP = box(BW, T, BD, darkWood);
-  topP.position.y = BH - T / 2;
+  const topP = box(BW, PT, BD, darkWood);
+  topP.position.y = BH - PT / 2;
   bs.add(topP);
-  const plinth = box(BW - 2 * T, 0.07, BD - 0.02, darkWood);
+  const plinth = box(BW - 2 * PT, 0.07, BD - 0.02, darkWood);
   plinth.position.set(0, 0.035, 0.01);
   bs.add(plinth);
-  const back = box(BW - 2 * T, BH - T, 0.006, new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.8 }));
-  back.position.set(0, (BH - T) / 2, -BD / 2 + 0.003);
+  const back = box(BW - 2 * PT, BH - PT, 0.006, new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.8 }));
+  back.position.set(0, (BH - PT) / 2, -BD / 2 + 0.003);
   bs.add(back);
   const levels = [0.07, 0.37, 0.67, 0.97, 1.27];
   SURFACES.bookshelf = [];
   for (const ly of levels) {
-    const p = box(BW - 2 * T, T, BD - 0.01, darkWood);
-    p.position.set(0, ly + T / 2, 0.005);
+    const p = box(BW - 2 * PT, PT, BD - 0.01, darkWood);
+    p.position.set(0, ly + PT / 2, 0.005);
     bs.add(p);
-    SURFACES.bookshelf.push({ y: ly + T, x: [BX - BW / 2 + T + 0.01, BX + BW / 2 - T - 0.01], z: bz });
+    SURFACES.bookshelf.push({ y: ly + PT, x: [BX - BW / 2 + PT + 0.01, BX + BW / 2 - PT - 0.01], z: bz });
   }
   SURFACES.bookshelf.push({ y: BH, x: [BX - BW / 2 + 0.01, BX + BW / 2 - 0.01], z: bz, top: true });
   bs.position.set(BX, 0, bz);
