@@ -761,7 +761,11 @@ const SURFACES = {};
   const darkWood = new THREE.MeshStandardMaterial({ map: T.wood('#3a2416', 41, [0.6, 0.4]), roughness: 0.55 });
 
   // Floating wall shelf behind the monitors, on the right (opposite the degree).
-  const SW = 0.62, SD = 0.17, ST = 0.032, SY = 1.43, SX = 0.42;
+  const SW = 0.62, SD = 0.17, ST = 0.032, SY = 1.43;
+  // Centred between the degree frame's right edge and the window trim's left edge.
+  const frameRight = -0.6 + 0.42 / 2;
+  const windowLeft = 1.08 - 0.69 / 2;
+  const SX = (frameRight + windowLeft) / 2;
   const shelf = box(SW, ST, SD, darkWood, 0.004);
   shelf.position.set(SX, SY - ST / 2, WALL_Z + SD / 2);
   scene.add(shelf);
