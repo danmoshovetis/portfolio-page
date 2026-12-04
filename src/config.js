@@ -18,10 +18,10 @@ export const CONFIG = {
   },
 
   resume: {
-    // Path or URL to the real PDF, e.g. 'assets/resume.pdf'
-    pdf: '',
-    // Optional PNG/JPG of page 1, shown on the paper you pick up. If empty, a preview is drawn from the data below.
-    previewImage: '',
+    // Public copy (no phone number). The full version is kept outside the repo.
+    pdf: 'assets/Daniel_Moshovetis_Resume.pdf',
+    // Page 1 rendered at 150 dpi, shown on the paper you pick up.
+    previewImage: 'assets/resume-page1.jpg',
   },
 
   degree: {

@@ -678,7 +678,7 @@ for (let i = 0; i < 3; i++) {
   scene.add(s);
   tagHot(s, 'resume');
 }
-const resumeMat = new THREE.MeshStandardMaterial({ map: T.resume(CONFIG), roughness: 0.85 });
+const resumeMat = new THREE.MeshLambertMaterial({ map: T.resume(CONFIG) }); // matte paper, no glare when held up
 const sheet = new THREE.Mesh(new THREE.PlaneGeometry(PAPER.w, PAPER.h), resumeMat);
 {
   // two-sided sheet: front shows résumé, back is plain paper
@@ -1170,7 +1170,7 @@ const PANELS = {
     ? { title: 'LinkedIn', sub: 'Scroll the screen to read. Expand the skills list at the bottom.', href: CONFIG.linkedin.url, cta: 'Open LinkedIn' }
     : { title: 'LinkedIn', sub: 'Add your profile URL to linkedin.url in src/config.js.' },
   resume: () => CONFIG.resume.pdf
-    ? { title: 'Résumé', sub: 'Picked up from the desk.', href: CONFIG.resume.pdf, cta: 'Open PDF' }
+    ? { title: 'Résumé', sub: 'Updated December 2026.', href: CONFIG.resume.pdf, cta: 'Open PDF' }
     : { title: 'Résumé', sub: 'Preview drawn from config. Set resume.pdf to link the real file.' },
   degree: () => ({
     title: CONFIG.degree.title || 'Degree',
