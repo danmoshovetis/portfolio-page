@@ -265,7 +265,7 @@ export class LinkedInScreen {
     g.clip();
     if (this.img.photo) {
       const im = this.img.photo;
-      const s = (r * 2) / (im.width * 0.88); // trim the ring that came with the screenshot
+      const s = (r * 2) / im.width; // the crop is already inside the white ring, so show it 1:1 like LinkedIn
       g.drawImage(im, cx - (im.width * s) / 2, cy - (im.height * s) / 2, im.width * s, im.height * s);
     } else {
       g.fillStyle = '#26456b';
