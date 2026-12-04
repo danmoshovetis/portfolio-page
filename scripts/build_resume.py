@@ -68,7 +68,7 @@ def build():
     W = doc.width
     st = []
     st += [Paragraph("Daniel Moshovetis", S["name"]), Spacer(1, 4),
-           Paragraph("Robotics Applications Engineer", S["sub"]),
+           Paragraph("Robotics Application Engineer", S["sub"]),
            Paragraph("Lawrence, MA | danmoshovetis@gmail.com | " + ("" if WEB else "802.495.6978 | ") +
                      "linkedin.com/in/dan-mosh | github.com/danmoshovetis", S["sub"])]
 
@@ -79,7 +79,7 @@ def build():
            bullets(["Responsive Web Design (2023)", "AWS Certified Developer - Associate (IP)"])]
 
     st += section("Experience", W)
-    st += role("Robotics Applications Engineer", "Sep 2025 – Present", "Symbotic", "Wilmington, MA", [
+    st += role("Robotics Application Engineer", "Sep 2025 – Present", "Symbotic", "Wilmington, MA", [
         "Develop the Next.js teleoperations web application that operators use to remotely recover autonomous robots "
         "at customer sites, replacing the legacy Python tool.",
         "Build Tableau dashboards on Snowflake (SQL) that track teleoperation performance and storage-structure health "

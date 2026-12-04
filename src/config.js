@@ -2,7 +2,7 @@
 export const CONFIG = {
   name: 'Daniel Moshovetis',
   initials: 'DM',
-  title: 'Robotic Application Engineer',
+  title: 'Robotics Application Engineer',
   company: 'Symbotic',
   location: 'Lawrence, Massachusetts',
 
@@ -43,7 +43,7 @@ export const CONFIG = {
 
   experience: [
     {
-      role: 'Robotic Application Engineer I',
+      role: 'Robotics Application Engineer I',
       org: 'Symbotic',
       where: 'Wilmington, MA',
       dates: 'Sep 2025 – Present',
