@@ -1,7 +1,5 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-RectAreaLightUniformsLib.init();
 import { CONFIG } from './config.js';
 import * as T from './textures.js';
 import { GitHubScreen } from './github-screen.js';
@@ -20,10 +18,13 @@ await Promise.all(
 
 // ---------- renderer, scene, camera ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+let pixelRatio = Math.min(devicePixelRatio, 1.5);
+renderer.setPixelRatio(pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 $('app').appendChild(renderer.domElement);
@@ -137,9 +138,6 @@ scene.add(skirting);
   g.add(sill);
   g.position.set(1.08, 1.55, WALL_Z + 0.002);
   scene.add(g);
-  const glow = new THREE.PointLight(0x7f9cff, 0.6, 2.5, 2);
-  glow.position.set(1.0, 1.5, -0.5);
-  scene.add(glow);
 }
 
 // ---------- desk ----------
@@ -660,9 +658,6 @@ const pcFans = [];
   const glow = new THREE.PointLight(0x7a6cff, 1.2, 1.4, 2);
   glow.position.set(-0.03, 0.28, 0.02);
   pc.add(glow);
-  const accent = new THREE.PointLight(0xa25bff, 0.4, 0.6, 2);
-  accent.position.set(-0.04, Hc - 0.08, 0.0);
-  pc.add(accent);
 
   pc.position.set(0, TT, 0);
   table.add(pc);
@@ -832,10 +827,26 @@ const SURFACES = {};
   scene.add(bs);
 
   // Warm LED strips under the front edge of each shelf (and under the top), lighting each
-  // compartment from above. RectAreaLights face straight down; one soft point light in front
+  // compartment from above (faked with additive light pools); one soft point light in front
   // carries the glow out into the left side of the room.
   {
     const ledMat = new THREE.MeshBasicMaterial({ color: 0xffe2bd });
+    // Warm pool of light under each strip, faked with a soft additive gradient on the shelf
+    // below and on the back panel; real area lights cost far too much per pixel.
+    const poolTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const g = c.getContext('2d');
+      const grd = g.createRadialGradient(128, 128, 8, 128, 128, 150);
+      grd.addColorStop(0, 'rgba(255,205,150,1)');
+      grd.addColorStop(1, 'rgba(255,205,150,0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 256, 128);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })();
+    const poolMat = (o) => new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
     const stripW = BW - 2 * PT - 0.02;
     const undersides = [...levels.slice(1), BH - PT];
     for (const uy of undersides) {
@@ -843,10 +854,17 @@ const SURFACES = {};
       const strip = new THREE.Mesh(new THREE.BoxGeometry(stripW, 0.003, 0.008), ledMat);
       strip.position.set(0, uy - 0.002, BD / 2 - 0.02);
       bs.add(strip);
-      const area = new THREE.RectAreaLight(0xffd2a0, overCert ? 0.7 : 2.2, stripW, 0.012);
-      area.position.set(0, uy - 0.004, BD / 2 - 0.02);
-      area.rotation.x = -Math.PI / 2;
-      bs.add(area);
+      const below = levels.filter((l) => l < uy - 0.01).pop();
+      if (below !== undefined) {
+        const floorPool = new THREE.Mesh(new THREE.PlaneGeometry(stripW, BD - 0.03), poolMat(overCert ? 0.12 : 0.28));
+        floorPool.rotation.x = -Math.PI / 2; // brightest edge (texture bottom) faces the front, under the strip
+        floorPool.position.set(0, below + PT + 0.0015, 0.01);
+        bs.add(floorPool);
+        const backPool = new THREE.Mesh(new THREE.PlaneGeometry(stripW, uy - below - PT), poolMat(overCert ? 0.08 : 0.18));
+        backPool.rotation.z = Math.PI;
+        backPool.position.set(0, (uy + below + PT) / 2, -BD / 2 + 0.008);
+        bs.add(backPool);
+      }
     }
   }
 
@@ -1272,13 +1290,34 @@ const tmpQ2 = new Q();
 const xAxis = new V3(1, 0, 0);
 const yAxis = new V3(0, 1, 0);
 
+let frames = 0, slowTime = 0, warmup = 30;
 renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const rawDt = clock.getDelta();
+  // Tweens run on wall-clock time so a slow frame rate never slows the animations down.
+  const tweenDt = Math.min(rawDt, 0.25);
+  const dt = Math.min(rawDt, 0.1);
   const t = clock.elapsedTime;
+
+  // Adaptive resolution: if the average frame takes longer than ~28 ms, render fewer pixels.
+  if (warmup > 0) warmup--;
+  else {
+    frames++;
+    slowTime += rawDt;
+    if (frames === 45) {
+      const avg = slowTime / frames;
+      if (avg > 0.028 && pixelRatio > 0.75) {
+        pixelRatio = Math.max(0.75, pixelRatio - 0.25);
+        renderer.setPixelRatio(pixelRatio);
+        warmup = 20;
+      }
+      frames = 0;
+      slowTime = 0;
+    }
+  }
 
   for (let i = tweens.length - 1; i >= 0; i--) {
     const tw = tweens[i];
-    tw.t += dt;
+    tw.t += tweenDt;
     const k = Math.min(1, tw.t / tw.duration);
     tw.update(ease(k));
     if (k >= 1) {
@@ -1330,6 +1369,9 @@ renderer.setAnimationLoop(() => {
 
   if (!reduceMotion) for (const r of pcFans) r.rotation.z += dt * 9;
 
+  let moving = tweens.length > 0 || mode !== 'desk';
+  for (const k in hover) if (hover[k] > 0.002 && hover[k] < 0.998) moving = true;
+  if (moving) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
 });
 
