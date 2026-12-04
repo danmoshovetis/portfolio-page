@@ -754,18 +754,49 @@ scene.add(degree);
 tagHot(degree, 'degree');
 const degreeRest = { pos: degree.position.clone(), quat: degree.quaternion.clone() };
 
-// dust in the lamp light
-const dust = (() => {
-  const n = 160;
-  const pos = new Float32Array(n * 3);
-  const r = Math.random;
-  for (let i = 0; i < n; i++) pos.set([-0.45 + r() * 0.6, DESK_Y + 0.15 + r() * 0.9, -0.5 + r() * 0.5], i * 3);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffd9a0, size: 0.0035, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
-  scene.add(pts);
-  return pts;
-})();
+// ---------- furniture for future objects ----------
+// Surfaces other code can place things on: { y: top surface height, x: [min, max], z: centre }.
+const SURFACES = {};
+{
+  const darkWood = new THREE.MeshStandardMaterial({ map: T.wood('#3a2416', 41, [0.6, 0.4]), roughness: 0.55 });
+
+  // Floating wall shelf behind the monitors, on the right (opposite the degree).
+  const SW = 0.62, SD = 0.17, ST = 0.032, SY = 1.43, SX = 0.42;
+  const shelf = box(SW, ST, SD, darkWood, 0.004);
+  shelf.position.set(SX, SY - ST / 2, WALL_Z + SD / 2);
+  scene.add(shelf);
+  SURFACES.wallShelf = { y: SY, x: [SX - SW / 2 + 0.02, SX + SW / 2 - 0.02], z: WALL_Z + SD / 2 };
+
+  // Slim bookshelf standing to the left of the desk, against the wall.
+  const BW = 0.36, BD = 0.26, BH = 1.62, T = 0.022, BX = -1.13;
+  const bz = WALL_Z + BD / 2 + 0.005;
+  const bs = new THREE.Group();
+  for (const sx of [-1, 1]) {
+    const side = box(T, BH, BD, darkWood);
+    side.position.set(sx * (BW / 2 - T / 2), BH / 2, 0);
+    bs.add(side);
+  }
+  const topP = box(BW, T, BD, darkWood);
+  topP.position.y = BH - T / 2;
+  bs.add(topP);
+  const plinth = box(BW - 2 * T, 0.07, BD - 0.02, darkWood);
+  plinth.position.set(0, 0.035, 0.01);
+  bs.add(plinth);
+  const back = box(BW - 2 * T, BH - T, 0.006, new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.8 }));
+  back.position.set(0, (BH - T) / 2, -BD / 2 + 0.003);
+  bs.add(back);
+  const levels = [0.07, 0.37, 0.67, 0.97, 1.27];
+  SURFACES.bookshelf = [];
+  for (const ly of levels) {
+    const p = box(BW - 2 * T, T, BD - 0.01, darkWood);
+    p.position.set(0, ly + T / 2, 0.005);
+    bs.add(p);
+    SURFACES.bookshelf.push({ y: ly + T, x: [BX - BW / 2 + T + 0.01, BX + BW / 2 - T - 0.01], z: bz });
+  }
+  SURFACES.bookshelf.push({ y: BH, x: [BX - BW / 2 + 0.01, BX + BW / 2 - 0.01], z: bz, top: true });
+  bs.position.set(BX, 0, bz);
+  scene.add(bs);
+}
 
 // dim plane that sits behind picked-up objects
 const dim = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0, depthWrite: false }));
@@ -1040,7 +1071,6 @@ const tmpQ = new Q();
 const tmpQ2 = new Q();
 const xAxis = new V3(1, 0, 0);
 const yAxis = new V3(0, 1, 0);
-const dustBase = dust.geometry.attributes.position.array.slice();
 
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -1095,12 +1125,6 @@ renderer.setAnimationLoop(() => {
   }
 
   if (!reduceMotion) for (const r of pcFans) r.rotation.z += dt * 9;
-  const p = dust.geometry.attributes.position.array;
-  for (let i = 0; i < p.length; i += 3) {
-    p[i] = dustBase[i] + Math.sin(t * 0.3 + i) * 0.01;
-    p[i + 1] = dustBase[i + 1] + Math.sin(t * 0.2 + i * 0.7) * 0.015;
-  }
-  dust.geometry.attributes.position.needsUpdate = true;
 
   renderer.render(scene, camera);
 });
