@@ -825,7 +825,7 @@ const SURFACES = {};
   // Second shelf down: standing frame with the NASA internship certificate.
   {
     const ly = levels[3] + PT;
-    const fw = 0.22, fh = 0.17, fb = 0.014, fd = 0.012;
+    const fw = 0.16, fh = 0.124, fb = 0.011, fd = 0.011;
     const frame = new THREE.Group();
     const black = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.45 });
     for (const [w, h, x, y] of [[fw, fb, 0, fh / 2 - fb / 2], [fw, fb, 0, -fh / 2 + fb / 2], [fb, fh - 2 * fb, -fw / 2 + fb / 2, 0], [fb, fh - 2 * fb, fw / 2 - fb / 2, 0]]) {
@@ -844,8 +844,8 @@ const SURFACES = {};
     easel.position.set(0, -fh * 0.15, -0.035);
     easel.rotation.x = -0.35;
     frame.add(easel);
-    frame.position.set(0.01, ly + fh / 2 + 0.002, 0.02);
-    frame.rotation.set(-0.12, 0.12, 0);
+    frame.position.set(-0.05, ly + fh / 2 + 0.002, 0.03);
+    frame.rotation.set(-0.12, 0.3, 0);
     bs.add(frame);
     if (CONFIG.nasaCert && CONFIG.nasaCert.image) {
       new THREE.TextureLoader().load(CONFIG.nasaCert.image, (t) => {
