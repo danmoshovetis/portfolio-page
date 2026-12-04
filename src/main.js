@@ -678,16 +678,47 @@ for (let i = 0; i < 3; i++) {
   scene.add(s);
   tagHot(s, 'resume');
 }
-// matte paper, no glare when held up; emissive (0 on the desk) brightens it evenly while held
-const resumeMat = new THREE.MeshLambertMaterial({ map: T.resume(CONFIG), emissive: 0xffffff, emissiveIntensity: 0 });
+// Matte paper: Lambert has no specular, so no glare. toneMapped off keeps black ink black and
+// the paper white instead of ACES greying both. Emissive (0 on the desk) lights it evenly while held.
+const resumeMat = new THREE.MeshLambertMaterial({ map: T.resume(CONFIG), emissive: 0xffffff, emissiveIntensity: 0, toneMapped: false });
 resumeMat.emissiveMap = resumeMat.map;
-const sheet = new THREE.Mesh(new THREE.PlaneGeometry(PAPER.w, PAPER.h), resumeMat);
+// A gentle curve across the sheet (edges ~4 mm toward the viewer) so light falls off like real paper.
+const paperGeo = new THREE.PlaneGeometry(PAPER.w, PAPER.h, 24, 1);
 {
-  // two-sided sheet: front shows résumé, back is plain paper
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(PAPER.w, PAPER.h), mat.paper);
-  back.rotation.y = Math.PI;
-  back.position.z = -0.0003;
+  const pos = paperGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i) / (PAPER.w / 2);
+    pos.setZ(i, 0.004 * u * u);
+  }
+  paperGeo.computeVertexNormals();
+}
+const sheet = new THREE.Mesh(paperGeo, resumeMat);
+{
+  // back of the sheet: same curved surface seen from behind, plain paper
+  const back = new THREE.Mesh(paperGeo, new THREE.MeshLambertMaterial({ color: 0xf2f0ea, side: THREE.BackSide }));
   sheet.add(back);
+}
+// Soft drop shadow behind the held page (invisible on the desk) so it reads as a sheet in space.
+const paperShadow = (() => {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 320;
+  const g = c.getContext('2d');
+  g.filter = 'blur(14px)';
+  g.fillStyle = 'rgba(0,0,0,1)';
+  g.fillRect(34, 34, 188, 252);
+  const t = new THREE.CanvasTexture(c);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(PAPER.w * 1.3, PAPER.h * 1.26), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  m.position.set(0.006, -0.008, -0.012);
+  m.raycast = () => {}; // never part of the clickable area
+  sheet.add(m);
+  return m;
+})();
+// While held: no mipmap blending (the texture is about screen size, so that only blurs the text).
+function setPaperSharp(on) {
+  const t = resumeMat.map;
+  if (!t || !t.isTexture || t.isCanvasTexture) return;
+  t.minFilter = on ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter;
+  t.needsUpdate = true;
 }
 sheet.receiveShadow = true;
 sheet.rotation.set(-Math.PI / 2, 0, -0.08);
@@ -1273,7 +1304,11 @@ function pickUpResume() {
   const end = f.pos.clone().addScaledVector(f.fwd, d).addScaledVector(camUp, lift);
   // light the held page evenly, like paper under a lamp (still matte: no specular at all)
   const glowFrom = resumeMat.emissiveIntensity;
-  tween(1.15, (k) => (resumeMat.emissiveIntensity = glowFrom + (0.55 - glowFrom) * k));
+  setPaperSharp(true);
+  tween(1.15, (k) => {
+    resumeMat.emissiveIntensity = glowFrom + (0.62 - glowFrom) * k;
+    paperShadow.material.opacity = 0.55 * k;
+  });
   const start = sheet.position.clone();
   const startQ = sheet.quaternion.clone();
   const ctrl = start.clone().lerp(end, 0.5);
@@ -1351,7 +1386,10 @@ function goBack(then) {
     ctrl.y += 0.18;
     dimTo(0, 0.9);
     const glowFrom = resumeMat.emissiveIntensity;
-    tween(0.8, (k) => (resumeMat.emissiveIntensity = glowFrom * (1 - k)));
+    tween(0.8, (k) => {
+      resumeMat.emissiveIntensity = glowFrom * (1 - k);
+      paperShadow.material.opacity = 0.55 * (1 - k);
+    }, () => setPaperSharp(false));
     tween(1.0, (k) => {
       bezier(start, ctrl, sheetRest.pos, k, sheet.position);
       sheet.quaternion.slerpQuaternions(startQ, sheetRest.quat, k);
