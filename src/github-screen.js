@@ -376,8 +376,10 @@ export class GitHubScreen {
     const cell = cal ? 11 : 18, gp = cal ? 3 : 4;
     const act = this.data?.activity || {};
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    // Columns are Sunday-start weeks, like GitHub; the last column is the current week.
     const start = new Date(today);
-    start.setDate(start.getDate() - (weeks * 7 - 1) - today.getDay());
+    start.setDate(start.getDate() - today.getDay() - (weeks - 1) * 7);
     // GitHub-style levels: quartiles of the non-zero days
     const vals = Object.values(act).filter((v) => v > 0).sort((a, b) => a - b);
     const q = (p) => vals.length ? vals[Math.min(vals.length - 1, Math.floor(p * vals.length))] : 1;
