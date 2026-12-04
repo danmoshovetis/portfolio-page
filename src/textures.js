@@ -517,7 +517,7 @@ export function pumpScreen(temp = 26) {
 // Placeholder for the NASA internship certificate (replaced by CONFIG.nasaCert.image).
 export function nasaCert(cfg) {
   const [c, g] = cv(1100, 850);
-  g.fillStyle = '#f7f4ec';
+  g.fillStyle = '#ebe5d6';
   g.fillRect(0, 0, 1100, 850);
   g.strokeStyle = '#0b3d91';
   g.lineWidth = 14;

@@ -812,10 +812,11 @@ const SURFACES = {};
     const stripW = BW - 2 * PT - 0.02;
     const undersides = [...levels.slice(1), BH - PT];
     for (const uy of undersides) {
+      const overCert = Math.abs(uy - levels[4]) < 0.001;
       const strip = new THREE.Mesh(new THREE.BoxGeometry(stripW, 0.003, 0.008), ledMat);
       strip.position.set(0, uy - 0.002, BD / 2 - 0.02);
       bs.add(strip);
-      const area = new THREE.RectAreaLight(0xffd2a0, 2.2, stripW, 0.012);
+      const area = new THREE.RectAreaLight(0xffd2a0, overCert ? 0.7 : 2.2, stripW, 0.012);
       area.position.set(0, uy - 0.004, BD / 2 - 0.02);
       area.rotation.x = -Math.PI / 2;
       bs.add(area);
@@ -833,7 +834,7 @@ const SURFACES = {};
       p.position.set(x, y, 0);
       frame.add(p);
     }
-    const certMat = new THREE.MeshStandardMaterial({ map: T.nasaCert(CONFIG), roughness: 0.85 });
+    const certMat = new THREE.MeshLambertMaterial({ map: T.nasaCert(CONFIG) });
     const cert = new THREE.Mesh(new THREE.PlaneGeometry(fw - 2 * fb, fh - 2 * fb), certMat);
     cert.position.z = -0.001;
     frame.add(cert);
@@ -842,10 +843,10 @@ const SURFACES = {};
     frame.add(backBoard);
     const easel = box(0.03, fh * 0.75, 0.004, black);
     easel.position.set(0, -fh * 0.15, -0.035);
-    easel.rotation.x = -0.35;
+    easel.rotation.x = -0.28;
     frame.add(easel);
     frame.position.set(-0.05, ly + fh / 2 + 0.002, 0.03);
-    frame.rotation.set(-0.12, 0.3, 0);
+    frame.rotation.set(-0.04, 0.3, 0);
     bs.add(frame);
     if (CONFIG.nasaCert && CONFIG.nasaCert.image) {
       new THREE.TextureLoader().load(CONFIG.nasaCert.image, (t) => {
