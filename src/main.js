@@ -821,7 +821,7 @@ let symbotRig = null;
     }
 
     // SymBot, current generation: green hood at the front (+x), smaller green cover at the rear,
-    // aluminum lift masts at both ends of an open bay, telescoping extension arms with fingers,
+    // aluminum lift masts at both ends of an open bay, flat telescoping tines that carry the case,
     // and big copper-tired drive wheels. x = length, z = width, y = up.
     const bot = new THREE.Group();
     const green = new THREE.MeshStandardMaterial({ color: 0x4fae2e, roughness: 0.38, metalness: 0.05 });
@@ -852,18 +852,22 @@ let symbotRig = null;
     // rear cover
     add(box(0.03, 0.062, BW2 + 0.008, green, 0.012), REAR + 0.015, 0.037, 0);
     // e-stops: red mushroom buttons on yellow collars, on top of the hood and the rear cover
-    const estop = (x, y, z) => {
+    // built pointing up (+y), then turned so the button faces outward from the end face
+    const estop = (x, y, z, dir) => {
+      const g = new THREE.Group();
       const collar = mesh(new THREE.CylinderGeometry(0.0062, 0.0068, 0.003, 20), new THREE.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.45 }));
-      add(collar, x, y + 0.0015, z);
+      collar.position.y = 0.0015;
       const stem = mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.003, 14), dark);
-      add(stem, x, y + 0.0045, z);
+      stem.position.y = 0.0045;
       const cap = mesh(new THREE.SphereGeometry(0.0052, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd81e1e, roughness: 0.35 }));
       cap.scale.y = 0.6;
-      add(cap, x, y + 0.006, z);
+      cap.position.y = 0.006;
+      g.add(collar, stem, cap);
+      g.rotation.z = -dir * Math.PI / 2;
+      add(g, x, y, z);
     };
-    estop(FRONT - 0.045, 0.095, 0.024); // inboard of the hood's rounded edges
-    estop(FRONT - 0.045, 0.095, -0.024);
-    estop(REAR + 0.015, 0.068, 0);
+    estop(FRONT, 0.066, -0.026, 1); // front face, upper corner opposite the amber light
+    estop(REAR, 0.052, 0, -1); // rear face, centred
     // drive wheels (copper tire, silver hub) near the front, small casters at the rear
     for (const sz of [-1, 1]) {
       const tire = mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.008, 28), new THREE.MeshStandardMaterial({ color: 0xc8763c, roughness: 0.55 }));
@@ -886,16 +890,14 @@ let symbotRig = null;
         add(box(0.008, MAST_H, 0.006, alu, 0.001), mx, 0.012 + MAST_H / 2, sz * (BW2 / 2 - 0.004));
       }
       add(box(0.009, 0.006, BW2, alu, 0.001), mx, 0.012 + MAST_H, 0);
-      // timing belts running up the inside face of each upright, over pulleys top and bottom
-      for (const sz of [-1, 1]) {
-        const bz = sz * (BW2 / 2 - 0.009);
-        add(box(0.0016, MAST_H - 0.014, 0.0035, dark), mx - 0.0028, 0.012 + MAST_H / 2, bz);
-        add(box(0.0016, MAST_H - 0.014, 0.0035, dark), mx + 0.0028, 0.012 + MAST_H / 2, bz);
-        for (const py of [0.019, 0.012 + MAST_H - 0.007]) {
-          const pulley = mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.004, 16), alu);
-          pulley.rotation.x = Math.PI / 2;
-          add(pulley, mx, py, bz);
-        }
+      // one timing belt per lift, centred between the uprights: both runs of the loop
+      // between a pulley under the top crossbar and one at the base
+      add(box(0.0016, MAST_H - 0.016, 0.006, dark), mx - 0.0034, 0.012 + MAST_H / 2, 0);
+      add(box(0.0016, MAST_H - 0.016, 0.006, dark), mx + 0.0034, 0.012 + MAST_H / 2, 0);
+      for (const py of [0.02, 0.012 + MAST_H - 0.008]) {
+        const pulley = mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.0075, 18), alu);
+        pulley.rotation.x = Math.PI / 2;
+        add(pulley, mx, py, 0);
       }
       const chainCurve = new THREE.CatmullRomCurve3([
         new V3(mx - 0.008, 0.03, BW2 / 2 + 0.002),
@@ -920,7 +922,7 @@ let symbotRig = null;
     const tineBar = box(0.104, 0.011, 0.008, dark, 0.0015);
     tineBar.position.set(-0.016, 0.022, TINE_ROOT);
     lift.add(tineBar);
-    // Extension arms (telescope sideways toward +z) with black fingers at the tips.
+    // Extension tines: flat blades that telescope sideways toward +z, carrying the case with them.
     const reach = new THREE.Group();
     lift.add(reach);
     const TINE_LEN = BW2 - 0.016;
@@ -931,16 +933,13 @@ let symbotRig = null;
       const inner = box(0.009, 0.0014, TINE_LEN - 0.004, new THREE.MeshStandardMaterial({ color: 0xe4e6e9, metalness: 0.9, roughness: 0.2 }));
       inner.position.set(ax, 0.0212, TINE_ROOT + 0.006 + TINE_LEN / 2);
       reach.add(inner);
-      const finger = box(0.009, 0.01, 0.0025, dark, 0.0008);
-      finger.position.set(ax, 0.0255, TINE_ROOT + 0.006 + TINE_LEN - 0.0015);
-      reach.add(finger);
     }
     const cargo = box(0.06, 0.036, 0.05, new THREE.MeshStandardMaterial({ color: 0xb98a55, roughness: 0.9 }), 0.002);
     cargo.position.set(-0.016, 0.0402, 0.002);
-    lift.add(cargo);
+    reach.add(cargo); // the tines carry the case, so it travels out with them
     const tape = box(0.061, 0.0012, 0.012, new THREE.MeshStandardMaterial({ color: 0xc9a26b, roughness: 0.6 }));
     tape.position.set(-0.016, 0.0588, 0.002);
-    lift.add(tape);
+    reach.add(tape);
     symbotRig = { lift, reach, BW2 };
 
     bot.position.y = PH;
