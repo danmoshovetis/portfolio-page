@@ -800,6 +800,92 @@ const SURFACES = {};
   scene.add(shelf);
   SURFACES.wallShelf = { y: SY, x: [SX - SW / 2 + 0.02, SX + SW / 2 - 0.02], z: WALL_Z + SD / 2 };
 
+  // Desk-scale SymBot model on a wooden plinth with an engraved plaque.
+  {
+    const plinthMat = new THREE.MeshStandardMaterial({ map: T.wood('#8a5a32', 53, [0.25, 0.25]), roughness: 0.45 });
+    const PW = 0.23, PH = 0.026, PD = 0.14;
+    const plinth = new THREE.Group();
+    const block = box(PW, PH, PD, plinthMat, 0.004);
+    block.position.y = PH / 2;
+    plinth.add(block);
+    const plaqueMat = new THREE.MeshStandardMaterial({ map: T.plaque(['Robotic Applications Engineer', '2025-Present']), metalness: 0.75, roughness: 0.32 });
+    const plate = box(0.15, 0.0195, 0.0016, plaqueMat);
+    plate.position.set(0, PH / 2, PD / 2 + 0.0009);
+    plinth.add(plate);
+    for (const sx of [-1, 1]) {
+      const screw = mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.0006, 10), new THREE.MeshStandardMaterial({ color: 0xbfc3c7, metalness: 0.9, roughness: 0.25 }));
+      screw.rotation.x = Math.PI / 2;
+      screw.position.set(sx * 0.071, PH / 2, PD / 2 + 0.0018);
+      plinth.add(screw);
+    }
+
+    // The bot: x = length (front at +x), z = width, y = up.
+    const bot = new THREE.Group();
+    const green = new THREE.MeshStandardMaterial({ color: 0x5cb63a, roughness: 0.4, metalness: 0.1 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.55, metalness: 0.3 });
+    const BL = 0.17, BWd = 0.105, WR = 0.011;
+    const chassis = box(BL, 0.03, BWd, green, 0.006);
+    chassis.position.y = WR + 0.013;
+    bot.add(chassis);
+    // open case deck between the transfer arms
+    const deck = box(BL - 0.03, 0.003, BWd - 0.026, dark);
+    deck.position.y = WR + 0.0295;
+    bot.add(deck);
+    for (const sz of [-1, 1]) {
+      // side transfer arms with fingers at each end
+      const arm = box(BL - 0.012, 0.012, 0.008, new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.5, roughness: 0.4 }), 0.002);
+      arm.position.set(0, WR + 0.033, sz * (BWd / 2 - 0.006));
+      bot.add(arm);
+      for (const sx of [-1, 1]) {
+        const finger = box(0.004, 0.01, 0.012, dark);
+        finger.position.set(sx * (BL / 2 - 0.012), WR + 0.04, sz * (BWd / 2 - 0.014));
+        bot.add(finger);
+      }
+      // wheels (front ones are the powered casters)
+      for (const sx of [-1, 1]) {
+        const wheel = mesh(new THREE.CylinderGeometry(WR, WR, 0.009, 20), new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.8 }));
+        wheel.rotation.x = Math.PI / 2;
+        wheel.position.set(sx * (BL / 2 - 0.028), WR, sz * (BWd / 2 - 0.002));
+        bot.add(wheel);
+        const hub = mesh(new THREE.CylinderGeometry(WR * 0.45, WR * 0.45, 0.0095, 12), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.8, roughness: 0.3 }));
+        hub.rotation.x = Math.PI / 2;
+        hub.position.copy(wheel.position);
+        bot.add(hub);
+      }
+    }
+    // bumpers, front sensor bar with status lights
+    for (const sx of [-1, 1]) {
+      const bumper = box(0.006, 0.02, BWd - 0.01, dark, 0.002);
+      bumper.position.set(sx * (BL / 2 + 0.002), WR + 0.01, 0);
+      bot.add(bumper);
+    }
+    const sensor = box(0.004, 0.008, 0.05, new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.2, metalness: 0.4 }));
+    sensor.position.set(BL / 2 + 0.006, WR + 0.012, 0);
+    bot.add(sensor);
+    for (const sz of [-0.035, 0.035]) {
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 10, 8), new THREE.MeshBasicMaterial({ color: 0x7fd4ff }));
+      led.position.set(BL / 2 + 0.0055, WR + 0.012, sz);
+      bot.add(led);
+    }
+    const status = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.0015, 0.004), new THREE.MeshBasicMaterial({ color: 0x9cff7a }));
+    status.position.set(BL / 2 - 0.02, WR + 0.0285, 0);
+    bot.add(status);
+    // a tiny cardboard case riding on the deck
+    const cargo = box(0.06, 0.04, 0.055, new THREE.MeshStandardMaterial({ color: 0xb98a55, roughness: 0.9 }), 0.002);
+    cargo.position.set(-0.01, WR + 0.051, 0);
+    bot.add(cargo);
+    const tape = box(0.061, 0.0012, 0.012, new THREE.MeshStandardMaterial({ color: 0xc9a26b, roughness: 0.6 }));
+    tape.position.set(-0.01, WR + 0.0715, 0);
+    bot.add(tape);
+
+    bot.position.y = PH;
+    bot.rotation.y = 0.18; // angled for a 3/4 view while staying on the plinth
+    plinth.add(bot);
+    plinth.position.set(SX, SY, WALL_Z + SD / 2 + 0.005);
+    plinth.rotation.y = -0.12;
+    scene.add(plinth);
+  }
+
   // Slim bookshelf standing to the left of the desk, against the wall.
   // Top sits just below the middle of the degree frame (y 1.5); moved left so the upper shelves clear the desk.
   const BW = 0.36, BD = 0.26, BH = 1.45, PT = 0.022, BX = -1.28;
