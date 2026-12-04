@@ -2,7 +2,7 @@
 export const CONFIG = {
   name: 'Daniel Moshovetis',
   initials: 'DM',
-  title: 'Robotic Application Engineer',
+  title: 'Robotics Application Engineer',
   company: 'Symbotic',
   location: 'Lawrence, Massachusetts',
 
@@ -43,13 +43,14 @@ export const CONFIG = {
 
   experience: [
     {
-      role: 'Robotic Application Engineer I',
+      role: 'Robotics Application Engineer I',
       org: 'Symbotic',
       where: 'Wilmington, MA',
       dates: 'Sep 2025 – Present',
       bullets: [
-        'Build the Next.js teleoperations web app operators use to remotely recover bots at customer sites, replacing the legacy Python tool.',
-        'Build Tableau dashboards on Snowflake/SQL tracking teleop performance and structure health for leadership and customers.',
+        'Support the Next.js teleoperations web app dozens of operators use to remotely recover thousands of robots a day at sites across the US and Mexico.',
+        'Tested and closed the gaps in the move off the legacy Python tool; own the teleop control UI for a new robot variant.',
+        'Built daily-refreshed Tableau dashboards on Snowflake/SQL for the teleop team, leadership and customers.',
       ],
     },
     {

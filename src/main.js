@@ -858,7 +858,7 @@ let symbotRig = null;
     const block = box(PW, PH, PD, plinthMat, 0.004);
     block.position.y = PH / 2;
     plinth.add(block);
-    const plaqueLines = ['Robotic Applications Engineer', 'Symbotic', '2025-Present'];
+    const plaqueLines = ['Robotics Application Engineer', 'Symbotic', '2025-Present'];
     const plaqueMat = new THREE.MeshStandardMaterial({ map: T.plaque(plaqueLines), metalness: 0.75, roughness: 0.32 });
     // plate height follows the texture's aspect so the lettering isn't stretched
     const plate = box(0.15, (0.15 * (110 + (plaqueLines.length - 1) * 52)) / 1024, 0.0016, plaqueMat);
@@ -1232,7 +1232,7 @@ const PANELS = {
   }),
   symbot: () => ({
     title: 'SymBot',
-    sub: 'Robotics Applications Engineer at Symbotic since September 2025. Drag to rotate, scroll to zoom.',
+    sub: 'Robotics Application Engineer at Symbotic since September 2025. Drag to rotate, scroll to zoom.',
     href: '',
   }),
   nasa: () => ({

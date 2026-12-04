@@ -34,7 +34,7 @@ Daniel Moshovetis's personal site: a first-person 3D desk scene (Three.js r170, 
 
 ## Open items
 
-- Title wording: LinkedIn says "Robotics Applications Engineer"; site name tag and plaque say "Robotic Application(s) Engineer". Pick one.
+- Title decided (Dec 2026): "Robotics Application Engineer" everywhere (site, plaque, résumé, LinkedIn screen data). Daniel's real LinkedIn profile still says "Applications"; he updates that himself.
 - Résumé: Symbotic bullets need metrics; AWS cert still "(IP)"; NASA title/dates differ from LinkedIn ("Systems Engineering Intern, Jan–Jun 2023" vs "KSC - Digital Transformation Intern, Jan–May 2023").
 - LinkedIn skills list (16) was proposed by Claude — Daniel to confirm.
 - GitHub: profile has no name/bio/location/photo yet; only one public repo. New pixel-art avatar delivered (upload pending).
