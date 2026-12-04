@@ -800,6 +800,33 @@ const SURFACES = {};
   SURFACES.bookshelf.push({ y: BH, x: [BX - BW / 2 + 0.01, BX + BW / 2 - 0.01], z: bz, top: true });
   bs.position.set(BX, 0, bz);
   scene.add(bs);
+
+  // Small table lamp on top of the bookshelf: warm fill light for the left side.
+  {
+    const brass = new THREE.MeshStandardMaterial({ color: 0xb08a4a, metalness: 0.85, roughness: 0.3 });
+    const lamp = new THREE.Group();
+    const base = mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.02, 32), brass);
+    base.position.y = 0.01;
+    const stem = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.15, 12), brass);
+    stem.position.y = 0.095;
+    const shade = mesh(
+      new THREE.CylinderGeometry(0.065, 0.085, 0.11, 40, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0xf1e3c8, emissive: 0xffc98f, emissiveIntensity: 0.75, roughness: 0.9, side: THREE.DoubleSide })
+    );
+    shade.position.y = 0.2;
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe4b5 }));
+    bulb.position.y = 0.19;
+    lamp.add(base, stem, shade, bulb);
+    lamp.position.set(BX + 0.02, BH, bz + 0.02);
+    scene.add(lamp);
+    const glow = new THREE.PointLight(0xffc48a, 2.4, 3.6, 2);
+    glow.position.set(BX + 0.02, BH + 0.19, bz + 0.02);
+    scene.add(glow);
+    // softer pool of light spilling down the front of the shelf and onto the floor
+    const spill = new THREE.PointLight(0xffb978, 0.8, 2.2, 2);
+    spill.position.set(BX + 0.05, BH - 0.25, bz + 0.25);
+    scene.add(spill);
+  }
 }
 
 // dim plane that sits behind picked-up objects
