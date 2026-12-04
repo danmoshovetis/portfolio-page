@@ -471,11 +471,11 @@ export function slotGrille() {
   return tex(c);
 }
 
-export function topMesh() {
+export function topMesh(bg = '#2b2d31', dot = '#17181b') {
   const [c, g] = cv(256, 256);
-  g.fillStyle = '#2b2d31';
+  g.fillStyle = bg;
   g.fillRect(0, 0, 256, 256);
-  g.fillStyle = '#17181b';
+  g.fillStyle = dot;
   for (let y = 2; y < 256; y += 5) for (let x = (y % 10) ? 2 : 4.5; x < 256; x += 5) g.fillRect(x, y, 2, 2);
   const t = tex(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;

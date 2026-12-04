@@ -41,7 +41,7 @@ function fitCamera() {
   vHalf = THREE.MathUtils.clamp(vHalf, THREE.MathUtils.degToRad(23), THREE.MathUtils.degToRad(38));
   camera.fov = THREE.MathUtils.radToDeg(vHalf * 2);
   const hHalf = Math.atan(Math.tan(vHalf) * aspect);
-  const d = 1.22 / Math.tan(hHalf);
+  const d = 1.45 / Math.tan(hHalf);
   HOME.pos.set(0, 1.3, -0.52 + Math.max(1.45, d));
   camera.updateProjectionMatrix();
 }
@@ -224,8 +224,8 @@ function makeFlat(key, texture) {
   const hump = backBox(0.16, 0.14);
   hump.position.z = -0.025;
   g.add(bezel, screen, hump);
-  g.position.set(0.47, DESK_Y + 0.355, -0.47);
-  g.rotation.y = -0.38;
+  g.position.set(0.415, DESK_Y + 0.345, -0.445);
+  g.rotation.y = -0.25;
   scene.add(g);
   tagHot(g, key);
   monitors[key] = { group: g, screen, screenMat, w: W, h: H, center: () => screen.getWorldPosition(new V3()), normal: () => new V3(0, 0, 1).applyQuaternion(g.quaternion), hump };
@@ -260,7 +260,7 @@ for (const k in monitors) {
   const poleTop = base.clone().setY(DESK_Y + 0.26);
   beam(base, poleTop, 0.017);
   scene.updateMatrixWorld(true);
-  for (const [key, elbow] of [['github', new V3(-0.16, DESK_Y + 0.27, -0.74)], ['linkedin', new V3(0.32, DESK_Y + 0.27, -0.73)]]) {
+  for (const [key, elbow] of [['github', new V3(-0.16, DESK_Y + 0.27, -0.74)], ['linkedin', new V3(0.28, DESK_Y + 0.27, -0.73)]]) {
     const mount = monitors[key].hump.getWorldPosition(new V3());
     const back = mount.clone().add(new V3(0, 0, -0.05).applyQuaternion(monitors[key].group.quaternion));
     beam(poleTop, elbow, 0.014);
@@ -328,30 +328,86 @@ for (const k in monitors) {
   scene.add(g);
 }
 
-// ---------- white ergonomic mouse with thumb rest ----------
+// ---------- white ergonomic mouse (right-handed, thumb rest) ----------
+// Built as a dome over a custom footprint: steep sides, hump toward the rear-left,
+// low nose, right flank sloping down, and a low flared thumb shelf on the left.
 {
-  const white = new THREE.MeshStandardMaterial({ color: 0xf2f1ee, roughness: 0.35 });
+  const AX = 0.03, AZ = 0.065, HMAX = 0.041;
+  const footprint = (ang) => {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const z = AZ * s;
+    const zN = z / AZ;
+    const widthMod = 0.86 + 0.16 * (zN + 1) / 2 - 0.06 * zN * zN;
+    let x = AX * c * widthMod;
+    if (c < 0) x -= 0.011 * Math.exp(-(((z - 0.012) / 0.024) ** 2)) * Math.min(1, -c * 1.6);
+    return [x, z];
+  };
+  const top = (x, z) => {
+    const zN = z / AZ;
+    let h = HMAX * (1 - 0.58 * Math.max(0, -zN - 0.05) ** 2 - 0.75 * Math.max(0, zN - 0.25) ** 2);
+    h *= 1 - 0.16 * (x / AX);
+    h *= 1 - 0.62 * THREE.MathUtils.clamp((-x - 0.026) / 0.014, 0, 1);
+    return Math.max(h, 0.006);
+  };
+  const RINGS = 28, SEG = 96;
+  const pos = [];
+  const idx = [];
+  for (let i = 0; i <= RINGS; i++) {
+    const k = 1 - i / RINGS;
+    for (let j = 0; j < SEG; j++) {
+      const [fx, fz] = footprint((j / SEG) * Math.PI * 2);
+      const x = fx * k, z = fz * k;
+      const y = top(x, z) * Math.pow(1 - Math.pow(k, 4.5), 1 / 4.5);
+      pos.push(x, y, z);
+    }
+  }
+  for (let i = 0; i < RINGS; i++) {
+    for (let j = 0; j < SEG; j++) {
+      const a = i * SEG + j, b = i * SEG + ((j + 1) % SEG), c = (i + 1) * SEG + j, d = (i + 1) * SEG + ((j + 1) % SEG);
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const white = new THREE.MeshPhysicalMaterial({ color: 0xf3f2ef, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.4 });
   const g = new THREE.Group();
-  const body = mesh(new THREE.SphereGeometry(1, 32, 20), white);
-  body.scale.set(0.034, 0.021, 0.064);
-  body.position.y = 0.006;
-  const thumb = mesh(new THREE.SphereGeometry(1, 24, 12), white);
-  thumb.scale.set(0.018, 0.006, 0.034);
-  thumb.position.set(-0.034, 0.004, 0.01);
-  const wheel = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.006, 20), new THREE.MeshStandardMaterial({ color: 0x3a3b3f, roughness: 0.6 }));
+  const shell = mesh(geo, white);
+  shell.material.side = THREE.DoubleSide;
+  g.add(shell);
+  const surfY = (x, z) => {
+    // height of the shell above a point on the centre line (x ~ 0)
+    const k = Math.min(0.999, Math.abs(z) / AZ);
+    return top(x, z) * Math.pow(1 - Math.pow(k, 4.5), 1 / 4.5);
+  };
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2f3034, roughness: 0.6 });
+  // button split
+  const pts = [];
+  for (let z = -0.062; z <= -0.012; z += 0.005) pts.push(new V3(0.001, surfY(0.001, z) + 0.0003, z));
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.0006, 6, false), dark));
+  // scroll wheel with a ribbed look
+  const wz = -0.04;
+  const wheel = mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.007, 28), new THREE.MeshStandardMaterial({ color: 0x3a3b40, roughness: 0.45, metalness: 0.3 }));
   wheel.rotation.z = Math.PI / 2;
-  wheel.position.set(0, 0.026, -0.03);
-  const split = box(0.001, 0.004, 0.03, new THREE.MeshStandardMaterial({ color: 0xbdbcb8 }));
-  split.position.set(0, 0.025, -0.045);
-  const side = new THREE.MeshStandardMaterial({ color: 0xd0cfcb, roughness: 0.4 });
-  for (const z of [-0.012, 0.006]) {
-    const b = box(0.004, 0.006, 0.014, side, 0.002);
-    b.position.set(-0.032, 0.016, z);
+  wheel.position.set(0.001, surfY(0.001, wz) - 0.004, wz);
+  const well = mesh(new THREE.BoxGeometry(0.011, 0.004, 0.022), dark);
+  well.position.set(0.001, surfY(0.001, wz) - 0.0015, wz);
+  g.add(well, wheel);
+  // two side buttons above the thumb rest
+  const side = new THREE.MeshStandardMaterial({ color: 0xdcdbd7, roughness: 0.35 });
+  for (const [z, len] of [[-0.016, 0.016], [0.004, 0.018]]) {
+    const b = mesh(new RoundedBoxGeometry(0.004, 0.006, len, 2, 0.0018), side);
+    b.position.set(-0.0295, 0.022, z);
+    b.rotation.z = 0.35;
     g.add(b);
   }
-  g.add(body, thumb, wheel, split);
-  g.position.set(0.16, MAT_Y, -0.14);
-  g.rotation.y = -0.08;
+  // faint underglow strip on the left skirt
+  const glowStrip = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.0015, 0.07), new THREE.MeshBasicMaterial({ color: 0x8fb8ff }));
+  glowStrip.position.set(-0.038, 0.001, 0.01);
+  g.add(glowStrip);
+  g.position.set(0.16, MAT_Y, -0.13);
+  g.rotation.y = -0.1;
   scene.add(g);
 }
 
@@ -393,12 +449,12 @@ let pcFan = null;
 // ---------- side table + PC (white dual-chamber case, glass side and front) ----------
 {
   const blk = new THREE.MeshStandardMaterial({ color: 0x141518, metalness: 0.4, roughness: 0.55 });
-  const TT = 0.52;
+  const TT = DESK_Y;
   const table = new THREE.Group();
-  const top = box(0.44, 0.022, 0.38, blk, 0.004);
+  const top = box(0.42, 0.022, 0.36, blk, 0.004);
   top.position.y = TT - 0.011;
   table.add(top);
-  for (const [x, z] of [[-0.2, -0.17], [0.2, -0.17], [-0.2, 0.17], [0.2, 0.17]]) {
+  for (const [x, z] of [[-0.19, -0.16], [0.19, -0.16], [-0.19, 0.16], [0.19, 0.16]]) {
     const leg = box(0.025, TT - 0.04, 0.025, blk);
     leg.position.set(x, (TT - 0.04) / 2 + 0.02, z);
     table.add(leg);
@@ -407,110 +463,140 @@ let pcFan = null;
     wheel.position.set(x, 0.02, z);
     table.add(wheel);
   }
-  const rail = box(0.42, 0.02, 0.02, blk);
-  rail.position.set(0, 0.1, 0.17);
+  const rail = box(0.4, 0.02, 0.02, blk);
+  rail.position.set(0, 0.12, 0.16);
   table.add(rail);
-  table.position.set(1.1, 0, -0.6);
-  table.rotation.y = -0.35;
+  table.position.set(1.1, 0, -0.55);
+  table.rotation.y = 0.5;
   scene.add(table);
 
-  // Case: x = length (rear -> front), y = height, z = width (back wall -> glass side).
-  const L = 0.415, Hc = 0.435, Wc = 0.29;
-  const white = new THREE.MeshStandardMaterial({ color: 0xeeedea, roughness: 0.6 });
-  const inner = new THREE.MeshStandardMaterial({ color: 0xf2f1ee, roughness: 0.75, emissive: 0x2a2f55, emissiveIntensity: 0.25 });
+  // Case, matched to the photos: all white. Local axes: x = width (left glass side at -x,
+  // motherboard wall at +x), y = height, z = depth (rear at -z, front glass at +z).
+  // Glass wraps the front and left side with no pillar; the front-right corner is a chamfered
+  // perforated panel that runs into a perforated right side; the top is white perforated mesh.
+  const Wc = 0.29, Hc = 0.435, D = 0.415, CH = 0.075;
+  const white = new THREE.MeshStandardMaterial({ color: 0xf1f0ed, roughness: 0.55 });
+  const perf = new THREE.MeshStandardMaterial({ map: T.topMesh('#efeeeb', '#cfcdc8'), roughness: 0.7 });
+  const inner = new THREE.MeshStandardMaterial({ color: 0xf2f1ee, roughness: 0.75, emissive: 0x3a2f66, emissiveIntensity: 0.25 });
   const pc = new THREE.Group();
   const add = (o, x, y, z) => { o.position.set(x, y, z); pc.add(o); return o; };
+  const BASE = 0.055, TOP = 0.016, GH = Hc - BASE - TOP;
 
-  add(box(L, 0.055, Wc, white, 0.006), 0, 0.0275, 0);
-  const topPanel = box(L, 0.016, Wc, new THREE.MeshStandardMaterial({ map: T.topMesh(), roughness: 0.8 }), 0.004);
-  add(topPanel, 0, Hc - 0.008, 0);
-  add(box(L, Hc - 0.07, 0.008, inner), 0, Hc / 2, -Wc / 2 + 0.004);
-  const rearMat = new THREE.MeshStandardMaterial({ map: T.hexPanel(), roughness: 0.7, emissive: 0x2a2f55, emissiveIntensity: 0.2 });
-  add(box(0.008, Hc - 0.07, Wc - 0.01, rearMat), -L / 2 + 0.004, Hc / 2, 0);
-  add(mesh(new THREE.PlaneGeometry(L - 0.02, Wc - 0.02), new THREE.MeshStandardMaterial({ map: T.slotGrille(), roughness: 0.8 })), 0, 0.0555, 0).rotation.x = -Math.PI / 2;
-  for (const [x, z, w, d] of [[L / 2 - 0.006, Wc / 2 - 0.006, 0.012, 0.012], [-L / 2 + 0.006, Wc / 2 - 0.006, 0.012, 0.012], [L / 2 - 0.006, -Wc / 2 + 0.006, 0.012, 0.012]]) {
-    add(box(w, Hc - 0.06, d, white), x, Hc / 2, z);
-  }
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.04, metalness: 0, clearcoat: 1, depthWrite: false });
-  add(new THREE.Mesh(new THREE.PlaneGeometry(L - 0.012, Hc - 0.07), glassMat), 0, Hc / 2, Wc / 2 - 0.002);
-  const front = add(new THREE.Mesh(new THREE.PlaneGeometry(Wc - 0.012, Hc - 0.07), glassMat), L / 2 - 0.002, Hc / 2, 0);
-  front.rotation.y = Math.PI / 2;
+  // Chamfered footprint, used for the base and the top.
+  const shape = new THREE.Shape();
+  shape.moveTo(-Wc / 2, -D / 2);
+  shape.lineTo(Wc / 2, -D / 2);
+  shape.lineTo(Wc / 2, D / 2 - CH);
+  shape.lineTo(Wc / 2 - CH, D / 2);
+  shape.lineTo(-Wc / 2, D / 2);
+  shape.closePath();
+  const slab = (h, m) => {
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 });
+    geo.rotateX(Math.PI / 2);
+    const o = mesh(geo, m);
+    return o;
+  };
+  add(slab(BASE - 0.006, white), 0, BASE - 0.003, 0);
+  const topSlab = slab(TOP - 0.006, perf);
+  add(topSlab, 0, Hc - 0.003, 0);
 
-  // Front I/O strip on the glass side of the base, near the front.
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.007, 0.0016, 10, 32), new THREE.MeshBasicMaterial({ color: 0x9fe8ff }));
-  add(ring, L / 2 - 0.07, 0.028, Wc / 2 + 0.001);
+  // Right side (perforated) and the chamfer panel.
+  const sideLen = D - CH;
+  add(box(0.006, GH, sideLen, perf), Wc / 2 - 0.003, BASE + GH / 2, -CH / 2);
+  const cham = add(box(0.006, GH, CH * Math.SQRT2, perf), Wc / 2 - CH / 2 - 0.002, BASE + GH / 2, D / 2 - CH / 2 - 0.002);
+  cham.rotation.y = -Math.PI / 4;
+
+  // Rear: white hex-perforated panel.
+  const rearMat = new THREE.MeshStandardMaterial({ map: T.hexPanel(), roughness: 0.7, emissive: 0x3a2f66, emissiveIntensity: 0.2 });
+  add(box(Wc - 0.01, GH, 0.008, rearMat), 0, BASE + GH / 2, -D / 2 + 0.004);
+  // Inner motherboard wall (white tray) set in from the right side.
+  add(box(0.008, GH, D - CH - 0.02, inner), Wc / 2 - 0.075, BASE + GH / 2, -CH / 2 - 0.01);
+  // Floor: white slotted grille.
+  add(mesh(new THREE.PlaneGeometry(Wc - 0.09, D - 0.02), new THREE.MeshStandardMaterial({ map: T.slotGrille(), roughness: 0.8 })), -0.04, BASE + 0.001, 0).rotation.x = -Math.PI / 2;
+  // White corner post at the rear-left and thin trim where the glass meets the base and top.
+  add(box(0.012, GH, 0.012, white), -Wc / 2 + 0.006, BASE + GH / 2, -D / 2 + 0.006);
+
+  // Wraparound glass: front (+z) and left side (-x).
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.04, metalness: 0, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide });
+  add(new THREE.Mesh(new THREE.PlaneGeometry(Wc - CH, GH), glassMat), -CH / 2, BASE + GH / 2, D / 2 - 0.002);
+  const left = add(new THREE.Mesh(new THREE.PlaneGeometry(D - 0.012, GH), glassMat), -Wc / 2 + 0.002, BASE + GH / 2, 0);
+  left.rotation.y = -Math.PI / 2;
+
+  // Front I/O under the front glass: audio, USB-C, USB-A, reset, power ring.
   const portMat = new THREE.MeshStandardMaterial({ color: 0x222326 });
-  for (const [x, w] of [[-0.02, 0.004], [0.0, 0.009], [0.02, 0.012]]) add(box(w, 0.004, 0.002, portMat), L / 2 - 0.16 + x, 0.028, Wc / 2 + 0.001);
-  add(box(0.012, 0.009, 0.004, white, 0.002), L / 2 - 0.1, 0.028, Wc / 2 + 0.002);
+  const fz = D / 2 + 0.0035;
+  for (const [x, w] of [[-0.1, 0.004], [-0.08, 0.009], [-0.058, 0.012]]) add(box(w, 0.004, 0.002, portMat), x, BASE / 2, fz);
+  add(box(0.011, 0.012, 0.004, white, 0.002), -0.032, BASE / 2, fz);
+  add(new THREE.Mesh(new THREE.TorusGeometry(0.008, 0.0017, 10, 32), new THREE.MeshBasicMaterial({ color: 0xe8f4ff })), -0.008, BASE / 2, fz);
 
-  // Motherboard on the back wall.
+  const mx = Wc / 2 - 0.08; // motherboard face x (facing -x, toward the left glass)
   const pcb = new THREE.MeshStandardMaterial({ color: 0x1a1b1f, roughness: 0.6, metalness: 0.2 });
-  add(box(0.25, 0.27, 0.006, pcb), -0.065, 0.27, -Wc / 2 + 0.012);
-  add(box(0.06, 0.09, 0.02, new THREE.MeshStandardMaterial({ color: 0x2a2c31, metalness: 0.6, roughness: 0.35 })), -0.16, 0.36, -Wc / 2 + 0.024);
-  // Vertical white cable cover toward the front.
-  add(box(0.07, 0.29, 0.03, white, 0.006), L / 2 - 0.06, 0.205, -Wc / 2 + 0.05);
+  add(box(0.006, 0.27, 0.25, pcb), mx, 0.27, -0.06);
+  add(box(0.02, 0.09, 0.06, new THREE.MeshStandardMaterial({ color: 0x2a2c31, metalness: 0.6, roughness: 0.35 })), mx - 0.012, 0.36, -0.16);
+  // White cable cover along the front edge of the motherboard wall.
+  add(box(0.03, 0.29, 0.07, white, 0.006), mx - 0.01, 0.205, D / 2 - CH - 0.04);
 
-  // Top radiator with fans and a warm LED strip.
-  add(box(0.32, 0.028, 0.125, new THREE.MeshStandardMaterial({ color: 0xe6e5e1, roughness: 0.6 })), 0.01, Hc - 0.035, -0.03);
-  add(box(0.3, 0.004, 0.006, new THREE.MeshBasicMaterial({ color: 0xffc27a })), 0.01, Hc - 0.05, 0.035);
+  // Top radiator under the perforated top, with a purple LED edge.
+  add(box(0.125, 0.028, 0.32, new THREE.MeshStandardMaterial({ color: 0xe6e5e1, roughness: 0.6 })), -0.01, Hc - TOP - 0.02, -0.02);
+  add(box(0.006, 0.004, 0.3, new THREE.MeshBasicMaterial({ color: 0xb47bff })), -0.075, Hc - TOP - 0.035, -0.02);
 
   // Rear exhaust fan.
   const fanMat = new THREE.MeshStandardMaterial({ color: 0xf4f3f0, roughness: 0.5 });
-  const fan = add(new THREE.Group(), -L / 2 + 0.02, 0.33, -0.03);
-  fan.add(box(0.012, 0.12, 0.12, fanMat, 0.01));
+  const fan = add(new THREE.Group(), 0.0, 0.33, -D / 2 + 0.02);
+  fan.add(box(0.12, 0.12, 0.012, fanMat, 0.01));
   const rotor = new THREE.Group();
-  rotor.position.x = 0.006;
+  rotor.position.z = 0.006;
   fan.add(rotor);
   const hub = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.014, 24), fanMat);
-  hub.rotation.z = Math.PI / 2;
+  hub.rotation.x = Math.PI / 2;
   rotor.add(hub);
   for (let i = 0; i < 7; i++) {
-    const b = box(0.002, 0.045, 0.016, fanMat);
+    const b = box(0.016, 0.045, 0.002, fanMat);
     const a = (i / 7) * Math.PI * 2;
-    b.position.set(0, Math.cos(a) * 0.035, Math.sin(a) * 0.035);
-    b.rotation.x = -a;
-    b.rotation.y = 0.4;
+    b.position.set(Math.sin(a) * 0.035, Math.cos(a) * 0.035, 0);
+    b.rotation.z = -a;
+    b.rotation.x = 0.4;
     rotor.add(b);
   }
 
-  // AIO pump head with round LCD and an amber ring.
-  const pumpPos = new V3(-0.07, 0.3, -Wc / 2 + 0.05);
+  // AIO pump head: white body, round LCD facing the left glass, purple ring.
+  const pumpPos = new V3(mx - 0.03, 0.3, -0.07);
   const pump = add(mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 40), new THREE.MeshStandardMaterial({ color: 0xf0efec, roughness: 0.4 })), pumpPos.x, pumpPos.y, pumpPos.z);
-  pump.rotation.x = Math.PI / 2;
-  const lcd = add(new THREE.Mesh(new THREE.CircleGeometry(0.03, 48), new THREE.MeshBasicMaterial({ map: T.pumpScreen(26), toneMapped: false })), pumpPos.x, pumpPos.y, pumpPos.z + 0.0255);
-  lcd.rotation.z = 0;
-  add(new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.0025, 12, 48), new THREE.MeshBasicMaterial({ color: 0xffb347 })), pumpPos.x, pumpPos.y, pumpPos.z + 0.025);
+  pump.rotation.z = Math.PI / 2;
+  const lcd = add(new THREE.Mesh(new THREE.CircleGeometry(0.03, 48), new THREE.MeshBasicMaterial({ map: T.pumpScreen(26), toneMapped: false })), pumpPos.x - 0.0255, pumpPos.y, pumpPos.z);
+  lcd.rotation.y = -Math.PI / 2;
+  const ring = add(new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.0028, 12, 48), new THREE.MeshBasicMaterial({ color: 0xa25bff })), pumpPos.x - 0.025, pumpPos.y, pumpPos.z);
+  ring.rotation.y = Math.PI / 2;
 
-  // White sleeved tubes from pump up to the radiator.
+  // White sleeved tubes from the pump up to the radiator.
   const tubeMat = new THREE.MeshStandardMaterial({ color: 0xf3f2ef, roughness: 0.8 });
   for (const s of [0, 1]) {
     const curve = new THREE.CatmullRomCurve3([
-      new V3(pumpPos.x + 0.012 + s * 0.016, pumpPos.y - 0.02, pumpPos.z + 0.01),
-      new V3(pumpPos.x + 0.05 + s * 0.02, pumpPos.y - 0.07, pumpPos.z + 0.06 + s * 0.012),
-      new V3(pumpPos.x + 0.1 + s * 0.018, pumpPos.y + 0.02, pumpPos.z + 0.07 + s * 0.012),
-      new V3(0.14 + s * 0.016, Hc - 0.06, -0.01 + s * 0.012),
+      new V3(pumpPos.x - 0.01, pumpPos.y - 0.02, pumpPos.z + 0.012 + s * 0.016),
+      new V3(pumpPos.x - 0.06 - s * 0.012, pumpPos.y - 0.07, pumpPos.z + 0.05 + s * 0.02),
+      new V3(pumpPos.x - 0.07 - s * 0.012, pumpPos.y + 0.02, pumpPos.z + 0.1 + s * 0.018),
+      new V3(-0.01 - s * 0.012, Hc - TOP - 0.04, 0.12 + s * 0.016),
     ]);
     add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.0065, 10, false), tubeMat), 0, 0, 0);
   }
 
-  // RAM with blue RGB.
-  for (const dx of [0, 0.014]) {
-    add(box(0.006, 0.13, 0.03, pcb), 0.0 + dx, 0.29, -Wc / 2 + 0.03);
-    add(box(0.0065, 0.13, 0.004, new THREE.MeshBasicMaterial({ color: 0x5a6cff })), 0.0 + dx, 0.29, -Wc / 2 + 0.046);
+  // RAM with blue RGB, to the front of the pump.
+  for (const dz of [0, 0.014]) {
+    add(box(0.03, 0.13, 0.006, pcb), mx - 0.018, 0.29, 0.0 + dz);
+    add(box(0.004, 0.13, 0.0065, new THREE.MeshBasicMaterial({ color: 0x6a6cff })), mx - 0.034, 0.29, 0.0 + dz);
   }
 
-  // GPU, horizontal, black with a silver accent.
-  const gpu = add(box(0.27, 0.05, 0.12, new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.45, metalness: 0.4 }), 0.006), -0.06, 0.18, -Wc / 2 + 0.075);
-  add(box(0.2, 0.003, 0.004, new THREE.MeshStandardMaterial({ color: 0xb8bbc2, metalness: 0.9, roughness: 0.2 })), -0.06, 0.205, -Wc / 2 + 0.136);
-  add(box(0.004, 0.03, 0.08, new THREE.MeshStandardMaterial({ color: 0x9ea2a8, metalness: 0.8, roughness: 0.3 })), -L / 2 + 0.012, 0.18, -Wc / 2 + 0.07);
+  // GPU, horizontal under the CPU, black with a silver accent.
+  add(box(0.12, 0.05, 0.27, new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.45, metalness: 0.4 }), 0.006), mx - 0.065, 0.18, -0.06);
+  add(box(0.004, 0.003, 0.2, new THREE.MeshStandardMaterial({ color: 0xb8bbc2, metalness: 0.9, roughness: 0.2 })), mx - 0.126, 0.205, -0.06);
 
-  // Blue interior glow.
-  const glow = new THREE.PointLight(0x6f78ff, 1.2, 1.4, 2);
-  glow.position.set(0, 0.28, 0.02);
+  // Interior light: cool blue-violet glow.
+  const glow = new THREE.PointLight(0x7a6cff, 1.2, 1.4, 2);
+  glow.position.set(-0.03, 0.28, 0.02);
   pc.add(glow);
-  const warm = new THREE.PointLight(0xffb070, 0.35, 0.6, 2);
-  warm.position.set(0.02, Hc - 0.08, 0.04);
-  pc.add(warm);
+  const accent = new THREE.PointLight(0xa25bff, 0.4, 0.6, 2);
+  accent.position.set(-0.04, Hc - 0.08, 0.0);
+  pc.add(accent);
 
   pc.position.set(0, TT, 0);
   table.add(pc);
@@ -950,7 +1036,7 @@ renderer.setAnimationLoop(() => {
     degree.position.lerp(target, 1 - Math.exp(-dt * 10));
   }
 
-  if (pcFan && !reduceMotion) pcFan.rotation.x += dt * 9;
+  if (pcFan && !reduceMotion) pcFan.rotation.z += dt * 9;
   const p = dust.geometry.attributes.position.array;
   for (let i = 0; i < p.length; i += 3) {
     p[i] = dustBase[i] + Math.sin(t * 0.3 + i) * 0.01;
