@@ -883,7 +883,7 @@ let symbotRig = null;
       caster.rotation.x = Math.PI / 2;
       add(caster, REAR + 0.012, 0.007, sz * (BW2 / 2 - 0.004));
     }
-    // lift masts: two aluminum uprights per end, a top crossbar, a carriage plate, and a cable carrier
+    // lift masts: two aluminum uprights per end and a top crossbar
     const MAST_H = 0.118;
     for (const mx of [FRONT - 0.068, REAR + 0.036]) {
       for (const sz of [-1, 1]) {
@@ -898,14 +898,6 @@ let symbotRig = null;
         pulley.rotation.x = Math.PI / 2;
         add(pulley, mx, py, 0);
       }
-      const chainCurve = new THREE.CatmullRomCurve3([
-        new V3(mx - 0.008, 0.03, BW2 / 2 + 0.002),
-        new V3(mx - 0.009, 0.1, BW2 / 2 + 0.002),
-        new V3(mx - 0.003, 0.124, BW2 / 2 + 0.002),
-        new V3(mx + 0.006, 0.112, BW2 / 2 + 0.002),
-        new V3(mx + 0.007, 0.07, BW2 / 2 + 0.002),
-      ]);
-      bot.add(mesh(new THREE.TubeGeometry(chainCurve, 30, 0.0028, 6, false), dark));
     }
 
     // Lift carriage (moves up) carrying the slats, the extension arms and the case.
