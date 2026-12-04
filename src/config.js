@@ -13,8 +13,8 @@ export const CONFIG = {
 
   // Fill these in: url like 'https://www.linkedin.com/in/your-handle', handle like 'your-handle'
   linkedin: {
-    url: '',
-    handle: '',
+    url: 'https://www.linkedin.com/in/dan-mosh/',
+    handle: 'dan-mosh',
   },
 
   resume: {
@@ -31,13 +31,15 @@ export const CONFIG = {
     year: '',
     // PNG/JPG of your digital diploma, e.g. 'assets/degree.png'. Replaces the drawn placeholder inside the frame.
     image: '',
-    // Optional link to the full-resolution file or PDF
-    link: '',
+    // Verified digital credential on Parchment
+    link: 'https://www.parchment.com/lp/award/7245437a-d50e-49ae-96a0-aec2b79ece2c',
   },
 
   // NASA KSC internship completion certificate, shown in the frame on the bookshelf.
   nasaCert: {
-    image: '', // e.g. 'assets/nasa-cert.png'
+    image: 'assets/nasa-cert.jpg',
+    title: 'NASA internship',
+    org: 'Office of STEM Engagement, Kennedy Space Center',
   },
 
   experience: [

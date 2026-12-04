@@ -155,8 +155,10 @@ scene.add(skirting);
 
 // ---------- interactive registry ----------
 const hotMeshes = [];
-const hover = { github: 0, linkedin: 0, resume: 0, degree: 0 };
-const LABELS = { github: 'GitHub', linkedin: 'LinkedIn', resume: 'Résumé', degree: 'Degree' };
+const hover = { github: 0, linkedin: 0, resume: 0, degree: 0, nasa: 0 };
+const LABELS = { github: 'GitHub', linkedin: 'LinkedIn', resume: 'Résumé', degree: 'Degree', nasa: 'NASA internship' };
+// Objects that fly up to the camera and can be rotated: { obj, w, h, rest: { pos, quat }, hoverFx(h) }
+const INSPECTABLE = {};
 const tagHot = (obj, key) => obj.traverse((o) => { if (o.isMesh) { o.userData.hot = key; hotMeshes.push(o); } });
 
 // ---------- desk mat (topographic) ----------
@@ -755,6 +757,10 @@ degree.position.set(-0.6, 1.5, WALL_Z + FRAME.d / 2 + 0.003);
 scene.add(degree);
 tagHot(degree, 'degree');
 const degreeRest = { pos: degree.position.clone(), quat: degree.quaternion.clone() };
+INSPECTABLE.degree = {
+  obj: degree, w: FRAME.w, h: FRAME.h, rest: degreeRest,
+  hoverFx: (h, o, q) => { o.position.z += 0.02 * h; o.quaternion.multiply(q.setFromAxisAngle(new V3(1, 0, 0), -0.06 * h)); },
+};
 
 // ---------- furniture for future objects ----------
 // Surfaces other code can place things on: { y: top surface height, x: [min, max], z: centre }.
@@ -848,11 +854,23 @@ const SURFACES = {};
     frame.position.set(-0.05, ly + fh / 2 + 0.002, 0.03);
     frame.rotation.set(-0.04, 0.3, 0);
     bs.add(frame);
+    scene.updateMatrixWorld(true);
+    scene.attach(frame);
+    tagHot(frame, 'nasa');
+    INSPECTABLE.nasa = {
+      obj: frame, w: fw, h: fh, rest: { pos: frame.position.clone(), quat: frame.quaternion.clone() },
+      hoverFx: (h, o, q) => { o.position.y += 0.012 * h; o.quaternion.multiply(q.setFromAxisAngle(new V3(1, 0, 0), -0.08 * h)); },
+    };
     if (CONFIG.nasaCert && CONFIG.nasaCert.image) {
       new THREE.TextureLoader().load(CONFIG.nasaCert.image, (t) => {
         t.colorSpace = THREE.SRGBColorSpace;
         certMat.map = t;
         certMat.needsUpdate = true;
+        const aspect = t.image.width / t.image.height;
+        const ow = fw - 2 * fb, oh = fh - 2 * fb;
+        const w = Math.min(ow, oh * aspect);
+        cert.geometry.dispose();
+        cert.geometry = new THREE.PlaneGeometry(w, w / aspect);
       });
     }
   }
@@ -950,6 +968,12 @@ const PANELS = {
     title: CONFIG.degree.title || 'Degree',
     sub: `${CONFIG.degree.school}. Drag to rotate, scroll to zoom.`,
     href: CONFIG.degree.link || CONFIG.degree.image || '',
+    cta: CONFIG.degree.link ? 'View verified credential' : 'Open full image',
+  }),
+  nasa: () => ({
+    title: CONFIG.nasaCert.title,
+    sub: `${CONFIG.nasaCert.org}. Drag to rotate, scroll to zoom.`,
+    href: CONFIG.nasaCert.image || '',
     cta: 'Open full image',
   }),
 };
@@ -985,7 +1009,7 @@ function goTo(key) {
   ui.tip.classList.remove('on');
   if (key === 'github' || key === 'linkedin') leanIn(key);
   else if (key === 'resume') pickUpResume();
-  else if (key === 'degree') inspectDegree();
+  else if (INSPECTABLE[key]) inspectItem(key);
 }
 
 function leanIn(key) {
@@ -1024,32 +1048,35 @@ function pickUpResume() {
   });
 }
 
-function inspectDegree() {
+function inspectItem(key) {
+  const item = INSPECTABLE[key];
+  const o = item.obj;
   const f = baseFrame();
   const { vHalf, hHalf } = halfAngles();
-  inspect.d = Math.max(FRAME.w / 0.62 / 2 / Math.tan(hHalf), FRAME.h / 0.66 / 2 / Math.tan(vHalf));
+  inspect.d = Math.max(item.w / 0.62 / 2 / Math.tan(hHalf), item.h / 0.66 / 2 / Math.tan(vHalf));
   inspect.base.copy(f.quat);
   inspect.pos.copy(f.pos);
   inspect.fwd.copy(f.fwd);
   inspect.yaw = inspect.pitch = inspect.vy = inspect.vp = 0;
   inspect.zoom = 1;
-  const start = degree.position.clone();
-  const startQ = degree.quaternion.clone();
+  const start = o.position.clone();
+  const startQ = o.quaternion.clone();
   const end = f.pos.clone().addScaledVector(f.fwd, inspect.d);
   const ctrl = start.clone().lerp(end, 0.5);
   ctrl.z += 0.15;
+  ctrl.y += 0.05;
   const spin = new Q();
   const yAxis = new V3(0, 1, 0);
   const target = new Q();
   dimTo(0.72, 0.9);
   tween(1.2, (k) => {
-    bezier(start, ctrl, end, k, degree.position);
+    bezier(start, ctrl, end, k, o.position);
     spin.setFromAxisAngle(yAxis, -Math.PI * 2 * (1 - k) * 0.5);
     target.copy(f.quat).multiply(spin);
-    degree.quaternion.slerpQuaternions(startQ, target, k);
+    o.quaternion.slerpQuaternions(startQ, target, k);
   }, () => {
     busy = false;
-    showPanel('degree');
+    showPanel(key);
     ui.hint.textContent = 'Drag to rotate. Scroll to zoom. Esc to put it back.';
     ui.hint.classList.remove('off');
   });
@@ -1079,15 +1106,16 @@ function goBack(then) {
       bezier(start, ctrl, sheetRest.pos, k, sheet.position);
       sheet.quaternion.slerpQuaternions(startQ, sheetRest.quat, k);
     }, finish);
-  } else if (was === 'degree') {
-    const start = degree.position.clone();
-    const startQ = degree.quaternion.clone();
-    const ctrl = start.clone().lerp(degreeRest.pos, 0.5);
+  } else if (INSPECTABLE[was]) {
+    const { obj: o, rest } = INSPECTABLE[was];
+    const start = o.position.clone();
+    const startQ = o.quaternion.clone();
+    const ctrl = start.clone().lerp(rest.pos, 0.5);
     ctrl.z += 0.12;
     dimTo(0, 0.9);
     tween(1.0, (k) => {
-      bezier(start, ctrl, degreeRest.pos, k, degree.position);
-      degree.quaternion.slerpQuaternions(startQ, degreeRest.quat, k);
+      bezier(start, ctrl, rest.pos, k, o.position);
+      o.quaternion.slerpQuaternions(startQ, rest.quat, k);
     }, finish);
   }
 }
@@ -1111,7 +1139,7 @@ function pick(e) {
 const el = renderer.domElement;
 el.addEventListener('pointermove', (e) => {
   pointerN.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  if (mode === 'degree' && !busy && down) {
+  if (INSPECTABLE[mode] && !busy && down) {
     const dx = e.clientX - down.lx;
     const dy = e.clientY - down.ly;
     down.lx = e.clientX;
@@ -1135,7 +1163,7 @@ el.addEventListener('pointermove', (e) => {
 el.addEventListener('pointerdown', (e) => {
   down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY };
   dragging = false;
-  if (mode === 'degree') el.setPointerCapture(e.pointerId);
+  if (INSPECTABLE[mode]) el.setPointerCapture(e.pointerId);
 });
 el.addEventListener('pointerup', (e) => {
   const wasDrag = dragging;
@@ -1156,7 +1184,7 @@ el.addEventListener('pointerleave', () => {
   pointerN.set(0, 0);
 });
 el.addEventListener('wheel', (e) => {
-  if (mode !== 'degree' || busy) return;
+  if (!INSPECTABLE[mode] || busy) return;
   e.preventDefault();
   inspect.zoom = THREE.MathUtils.clamp(inspect.zoom + e.deltaY * 0.0012, 0.6, 1.4);
 }, { passive: false });
@@ -1212,12 +1240,16 @@ renderer.setAnimationLoop(() => {
     sheet.position.copy(sheetRest.pos);
     sheet.position.y += 0.014 * hover.resume;
     sheet.quaternion.copy(sheetRest.quat).multiply(tmpQ.setFromAxisAngle(xAxis, -0.12 * hover.resume));
-    degree.position.copy(degreeRest.pos);
-    degree.position.z += 0.02 * hover.degree;
-    degree.quaternion.copy(degreeRest.quat).multiply(tmpQ.setFromAxisAngle(xAxis, -0.06 * hover.degree));
+    for (const k in INSPECTABLE) {
+      const it = INSPECTABLE[k];
+      it.obj.position.copy(it.rest.pos);
+      it.obj.quaternion.copy(it.rest.quat);
+      it.hoverFx(hover[k], it.obj, tmpQ);
+    }
   }
 
-  if (mode === 'degree' && !busy) {
+  if (INSPECTABLE[mode] && !busy) {
+    const io = INSPECTABLE[mode].obj;
     if (!down) {
       inspect.yaw += inspect.vy;
       inspect.pitch = THREE.MathUtils.clamp(inspect.pitch + inspect.vp, -1.1, 1.1);
@@ -1227,9 +1259,9 @@ renderer.setAnimationLoop(() => {
     }
     tmpQ.setFromAxisAngle(yAxis, inspect.yaw);
     tmpQ2.setFromAxisAngle(xAxis, inspect.pitch);
-    degree.quaternion.copy(inspect.base).multiply(tmpQ2).multiply(tmpQ);
+    io.quaternion.copy(inspect.base).multiply(tmpQ2).multiply(tmpQ);
     const target = inspect.pos.clone().addScaledVector(inspect.fwd, inspect.d * inspect.zoom);
-    degree.position.lerp(target, 1 - Math.exp(-dt * 10));
+    io.position.lerp(target, 1 - Math.exp(-dt * 10));
   }
 
   if (!reduceMotion) for (const r of pcFans) r.rotation.z += dt * 9;
