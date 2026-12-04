@@ -890,12 +890,11 @@ let symbotRig = null;
         add(box(0.008, MAST_H, 0.006, alu, 0.001), mx, 0.012 + MAST_H / 2, sz * (BW2 / 2 - 0.004));
       }
       add(box(0.009, 0.006, BW2, alu, 0.001), mx, 0.012 + MAST_H, 0);
-      // one timing belt per lift, centred between the uprights: both runs of the loop
-      // between a pulley under the top crossbar and one at the base
-      add(box(0.0016, MAST_H - 0.016, 0.006, dark), mx - 0.0034, 0.012 + MAST_H / 2, 0);
-      add(box(0.0016, MAST_H - 0.016, 0.006, dark), mx + 0.0034, 0.012 + MAST_H / 2, 0);
+      // one timing belt per lift, centred between the uprights, from a pulley under the
+      // top crossbar down to one at the base
+      add(box(0.0016, MAST_H - 0.016, 0.006, dark), mx, 0.012 + MAST_H / 2, 0);
       for (const py of [0.02, 0.012 + MAST_H - 0.008]) {
-        const pulley = mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.0075, 18), alu);
+        const pulley = mesh(new THREE.CylinderGeometry(0.0026, 0.0026, 0.0075, 18), alu);
         pulley.rotation.x = Math.PI / 2;
         add(pulley, mx, py, 0);
       }
@@ -949,8 +948,15 @@ let symbotRig = null;
     plinth.rotation.y = -0.12;
     scene.add(plinth);
     tagHot(plinth, 'symbot');
+    // Inspect framing uses the model's measured bounds; its origin is the plinth's bottom,
+    // so the view centres on the bounding-box centre instead.
+    plinth.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(plinth);
+    const size = bb.getSize(new V3());
+    const center = plinth.worldToLocal(bb.getCenter(new V3()));
     INSPECTABLE.symbot = {
-      obj: plinth, w: 0.24, h: 0.17, rest: { pos: plinth.position.clone(), quat: plinth.quaternion.clone() },
+      obj: plinth, w: Math.max(size.x, size.z) * 1.15, h: size.y * 1.15, center,
+      rest: { pos: plinth.position.clone(), quat: plinth.quaternion.clone() },
       hoverFx: (h, o, q) => { o.position.y += 0.012 * h; o.quaternion.multiply(q.setFromAxisAngle(new V3(0, 1, 0), 0.12 * h)); },
     };
   }
@@ -1275,6 +1281,7 @@ function inspectItem(key) {
   const start = o.position.clone();
   const startQ = o.quaternion.clone();
   const end = f.pos.clone().addScaledVector(f.fwd, inspect.d);
+  if (item.center) end.sub(item.center.clone().applyQuaternion(f.quat));
   const ctrl = start.clone().lerp(end, 0.5);
   ctrl.z += 0.15;
   ctrl.y += 0.05;
@@ -1524,6 +1531,8 @@ renderer.setAnimationLoop(() => {
     tmpQ2.setFromAxisAngle(xAxis, inspect.pitch);
     io.quaternion.copy(inspect.base).multiply(tmpQ2).multiply(tmpQ);
     const target = inspect.pos.clone().addScaledVector(inspect.fwd, inspect.d * inspect.zoom);
+    const ctr = INSPECTABLE[mode].center;
+    if (ctr) target.sub(ctr.clone().applyQuaternion(io.quaternion)); // rotate about the model's middle
     io.position.lerp(target, 1 - Math.exp(-dt * 10));
   }
 
