@@ -2,7 +2,7 @@
 
 Personal website to showcase my skills and work/education history: a first-person desk scene built with Three.js.
 
-Live: deployed on Vercel from `main` (URL added after the first deploy).
+Live: https://portfolio-page-two-jade.vercel.app (Vercel, deploys from `main`)
 
 - Left monitor: lean in, open GitHub
 - Right monitor: lean in, open LinkedIn
