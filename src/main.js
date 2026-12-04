@@ -445,16 +445,75 @@ for (const k in monitors) {
   scene.add(spot, spot.target);
 }
 
-let pcFan = null;
+// A 120 mm case fan: square frame with a round duct, curved blades on a hub inside the duct.
+function makeFan(color = 0xf4f3f0) {
+  const S = 0.12, T = 0.025, RH = 0.0565;
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, side: THREE.DoubleSide });
+  const g = new THREE.Group();
+  const outline = new THREE.Shape();
+  const r = 0.008, h = S / 2;
+  outline.moveTo(-h + r, -h);
+  outline.lineTo(h - r, -h);
+  outline.quadraticCurveTo(h, -h, h, -h + r);
+  outline.lineTo(h, h - r);
+  outline.quadraticCurveTo(h, h, h - r, h);
+  outline.lineTo(-h + r, h);
+  outline.quadraticCurveTo(-h, h, -h, h - r);
+  outline.lineTo(-h, -h + r);
+  outline.quadraticCurveTo(-h, -h, -h + r, -h);
+  const duct = new THREE.Path();
+  duct.absarc(0, 0, RH, 0, Math.PI * 2, true);
+  outline.holes.push(duct);
+  for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const hole = new THREE.Path();
+    hole.absarc(cx * (h - 0.0075), cy * (h - 0.0075), 0.0022, 0, Math.PI * 2, true);
+    outline.holes.push(hole);
+  }
+  const frameGeo = new THREE.ExtrudeGeometry(outline, { depth: T, bevelEnabled: false, curveSegments: 48 });
+  frameGeo.translate(0, 0, -T / 2);
+  g.add(mesh(frameGeo, m));
+  // four struts on the back side holding the motor
+  for (let i = 0; i < 4; i++) {
+    const st = box(0.003, RH, 0.003, m);
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    st.position.set(Math.cos(a) * RH / 2, Math.sin(a) * RH / 2, -T / 2 + 0.002);
+    st.rotation.z = a - Math.PI / 2;
+    g.add(st);
+  }
+  const rotor = new THREE.Group();
+  g.add(rotor);
+  const hub = mesh(new THREE.CylinderGeometry(0.02, 0.02, T * 0.8, 32), m);
+  hub.rotation.x = Math.PI / 2;
+  rotor.add(hub);
+  const blade = new THREE.Shape();
+  blade.moveTo(0.019, -0.009);
+  blade.quadraticCurveTo(0.04, -0.016, 0.0545, -0.006);
+  blade.quadraticCurveTo(0.057, 0.01, 0.052, 0.02);
+  blade.quadraticCurveTo(0.034, 0.012, 0.019, 0.009);
+  blade.closePath();
+  const bladeGeo = new THREE.ExtrudeGeometry(blade, { depth: 0.0012, bevelEnabled: false, curveSegments: 12 });
+  bladeGeo.translate(0, 0, -0.0006);
+  for (let i = 0; i < 9; i++) {
+    const pivot = new THREE.Group();
+    pivot.rotation.z = (i / 9) * Math.PI * 2;
+    const b = mesh(bladeGeo, m);
+    b.rotation.x = 0.55;
+    pivot.add(b);
+    rotor.add(pivot);
+  }
+  return { group: g, rotor };
+}
+const pcFans = [];
+
 // ---------- side table + PC (white dual-chamber case, glass side and front) ----------
 {
   const blk = new THREE.MeshStandardMaterial({ color: 0x141518, metalness: 0.4, roughness: 0.55 });
   const TT = DESK_Y;
   const table = new THREE.Group();
-  const top = box(0.42, 0.022, 0.36, blk, 0.004);
+  const top = box(0.4, 0.022, 0.5, blk, 0.004);
   top.position.y = TT - 0.011;
   table.add(top);
-  for (const [x, z] of [[-0.19, -0.16], [0.19, -0.16], [-0.19, 0.16], [0.19, 0.16]]) {
+  for (const [x, z] of [[-0.18, -0.23], [0.18, -0.23], [-0.18, 0.23], [0.18, 0.23]]) {
     const leg = box(0.025, TT - 0.04, 0.025, blk);
     leg.position.set(x, (TT - 0.04) / 2 + 0.02, z);
     table.add(leg);
@@ -463,8 +522,8 @@ let pcFan = null;
     wheel.position.set(x, 0.02, z);
     table.add(wheel);
   }
-  const rail = box(0.4, 0.02, 0.02, blk);
-  rail.position.set(0, 0.12, 0.16);
+  const rail = box(0.38, 0.02, 0.02, blk);
+  rail.position.set(0, 0.12, 0.23);
   table.add(rail);
   table.position.set(1.1, 0, -0.55);
   table.rotation.y = 0;
@@ -474,7 +533,7 @@ let pcFan = null;
   // motherboard wall at +x), y = height, z = depth (rear at -z, front glass at +z).
   // Glass wraps the front and left side with no pillar; the front-right corner is a chamfered
   // perforated panel that runs into a perforated right side; the top is white perforated mesh.
-  const Wc = 0.29, Hc = 0.435, D = 0.415, CH = 0.075;
+  const Wc = 0.29, Hc = 0.435, D = 0.415, CH = 0.095;
   const white = new THREE.MeshStandardMaterial({ color: 0xf1f0ed, roughness: 0.55 });
   const perf = new THREE.MeshStandardMaterial({ map: T.topMesh('#efeeeb', '#cfcdc8'), roughness: 0.7 });
   const inner = new THREE.MeshStandardMaterial({ color: 0xf2f1ee, roughness: 0.75, emissive: 0x3a2f66, emissiveIntensity: 0.25 });
@@ -503,7 +562,8 @@ let pcFan = null;
   // Right side (perforated) and the chamfer panel.
   const sideLen = D - CH;
   add(box(0.006, GH, sideLen, perf), Wc / 2 - 0.003, BASE + GH / 2, -CH / 2);
-  const cham = add(box(0.006, GH, CH * Math.SQRT2, perf), Wc / 2 - CH / 2 - 0.002, BASE + GH / 2, D / 2 - CH / 2 - 0.002);
+  const perfOpen = new THREE.MeshStandardMaterial({ map: T.topMesh('#efeeeb', '#cfcdc8'), alphaMap: T.topMesh('#ffffff', '#000000'), alphaTest: 0.5, roughness: 0.7, side: THREE.DoubleSide });
+  const cham = add(box(0.004, GH, CH * Math.SQRT2, perfOpen), Wc / 2 - CH / 2 - 0.002, BASE + GH / 2, D / 2 - CH / 2 - 0.002);
   cham.rotation.y = -Math.PI / 4;
 
   // Rear: white hex-perforated panel.
@@ -533,30 +593,29 @@ let pcFan = null;
   const pcb = new THREE.MeshStandardMaterial({ color: 0x1a1b1f, roughness: 0.6, metalness: 0.2 });
   add(box(0.006, 0.27, 0.25, pcb), mx, 0.27, -0.06);
   add(box(0.02, 0.09, 0.06, new THREE.MeshStandardMaterial({ color: 0x2a2c31, metalness: 0.6, roughness: 0.35 })), mx - 0.012, 0.36, -0.16);
-  // White cable cover along the front edge of the motherboard wall.
-  add(box(0.03, 0.29, 0.07, white, 0.006), mx - 0.01, 0.205, D / 2 - CH - 0.04);
-
   // Top radiator under the perforated top, with a purple LED edge.
-  add(box(0.125, 0.028, 0.32, new THREE.MeshStandardMaterial({ color: 0xe6e5e1, roughness: 0.6 })), -0.01, Hc - TOP - 0.02, -0.02);
-  add(box(0.006, 0.004, 0.3, new THREE.MeshBasicMaterial({ color: 0xb47bff })), -0.075, Hc - TOP - 0.035, -0.02);
+  add(box(0.125, 0.028, 0.27, new THREE.MeshStandardMaterial({ color: 0xe6e5e1, roughness: 0.6 })), -0.03, Hc - TOP - 0.02, -0.055);
+  add(box(0.006, 0.004, 0.25, new THREE.MeshBasicMaterial({ color: 0xb47bff })), -0.095, Hc - TOP - 0.035, -0.055);
 
   // Rear exhaust fan.
-  const fanMat = new THREE.MeshStandardMaterial({ color: 0xf4f3f0, roughness: 0.5 });
-  const fan = add(new THREE.Group(), 0.0, 0.33, -D / 2 + 0.02);
-  fan.add(box(0.12, 0.12, 0.012, fanMat, 0.01));
-  const rotor = new THREE.Group();
-  rotor.position.z = 0.006;
-  fan.add(rotor);
-  const hub = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.014, 24), fanMat);
-  hub.rotation.x = Math.PI / 2;
-  rotor.add(hub);
-  for (let i = 0; i < 7; i++) {
-    const b = box(0.016, 0.045, 0.002, fanMat);
-    const a = (i / 7) * Math.PI * 2;
-    b.position.set(Math.sin(a) * 0.035, Math.cos(a) * 0.035, 0);
-    b.rotation.z = -a;
-    b.rotation.x = 0.4;
-    rotor.add(b);
+  {
+    const f = makeFan();
+    f.group.position.set(-0.02, 0.33, -D / 2 + 0.022);
+    pc.add(f.group);
+    pcFans.push(f.rotor);
+  }
+
+  // Three intake fans stacked behind the chamfered front corner.
+  {
+    const n = new V3(1, 0, 1).normalize();
+    const c = new V3(Wc / 2 - CH / 2, 0, D / 2 - CH / 2).addScaledVector(n, -0.019);
+    for (let i = 0; i < 3; i++) {
+      const f = makeFan();
+      f.group.position.set(c.x, BASE + 0.062 + i * 0.12, c.z);
+      f.group.rotation.y = Math.PI / 4;
+      pc.add(f.group);
+      pcFans.push(f.rotor);
+    }
   }
 
   // AIO pump head: white body, round LCD facing the left glass, purple ring.
@@ -575,7 +634,7 @@ let pcFan = null;
       new V3(pumpPos.x - 0.01, pumpPos.y - 0.02, pumpPos.z + 0.012 + s * 0.016),
       new V3(pumpPos.x - 0.06 - s * 0.012, pumpPos.y - 0.07, pumpPos.z + 0.05 + s * 0.02),
       new V3(pumpPos.x - 0.07 - s * 0.012, pumpPos.y + 0.02, pumpPos.z + 0.1 + s * 0.018),
-      new V3(-0.01 - s * 0.012, Hc - TOP - 0.04, 0.12 + s * 0.016),
+      new V3(-0.04 - s * 0.012, Hc - TOP - 0.04, 0.055 + s * 0.016),
     ]);
     add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.0065, 10, false), tubeMat), 0, 0, 0);
   }
@@ -600,7 +659,6 @@ let pcFan = null;
 
   pc.position.set(0, TT, 0);
   table.add(pc);
-  pcFan = rotor;
 }
 
 // ---------- papers (résumé) ----------
@@ -1036,7 +1094,7 @@ renderer.setAnimationLoop(() => {
     degree.position.lerp(target, 1 - Math.exp(-dt * 10));
   }
 
-  if (pcFan && !reduceMotion) pcFan.rotation.z += dt * 9;
+  if (!reduceMotion) for (const r of pcFans) r.rotation.z += dt * 9;
   const p = dust.geometry.attributes.position.array;
   for (let i = 0; i < p.length; i += 3) {
     p[i] = dustBase[i] + Math.sin(t * 0.3 + i) * 0.01;
