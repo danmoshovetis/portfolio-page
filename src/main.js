@@ -55,7 +55,8 @@ const halfAngles = () => {
 
 // The camera frame at rest (no parallax), used to place picked-up objects.
 function baseFrame() {
-  const o = new THREE.Object3D();
+  // Must be a Camera: Object3D.lookAt aims +Z at the target, cameras aim -Z.
+  const o = new THREE.Camera();
   o.position.copy(view.pos);
   o.lookAt(view.look);
   const fwd = new V3(0, 0, -1).applyQuaternion(o.quaternion);
@@ -235,13 +236,14 @@ makeMonitor('linkedin', 0.33, -0.2, T.linkedinScreen(CONFIG));
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffe0a8 }));
   bulb.position.set(0.29, 0.415, 0);
   g.add(base, arm1, arm2, head, bulb);
-  g.position.set(-0.8, DESK_Y, -0.6);
-  g.rotation.y = -0.6;
+  // Back-left corner, arm reaching toward the viewer so the head stays left of the monitor.
+  g.position.set(-0.86, DESK_Y, -0.7);
+  g.rotation.y = -1.35;
   scene.add(g);
   const spot = new THREE.SpotLight(0xffc98f, 7, 3, 0.75, 0.6, 2);
   bulb.updateWorldMatrix(true, false);
   spot.position.copy(bulb.getWorldPosition(new V3()));
-  spot.target.position.set(-0.4, DESK_Y, -0.3);
+  spot.target.position.set(-0.45, DESK_Y, -0.2);
   spot.castShadow = true;
   spot.shadow.mapSize.set(1024, 1024);
   spot.shadow.bias = -0.0004;
