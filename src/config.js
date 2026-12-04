@@ -20,8 +20,8 @@ export const CONFIG = {
   resume: {
     // Public copy (no phone number). The full version is kept outside the repo.
     pdf: 'assets/Daniel_Moshovetis_Resume.pdf',
-    // Page 1 rendered at 150 dpi, shown on the paper you pick up.
-    previewImage: 'assets/resume-page1.jpg',
+    // Page 1 rendered at 250 dpi (grayscale PNG for crisp text), shown on the paper you pick up.
+    previewImage: 'assets/resume-page1.png',
   },
 
   degree: {

@@ -678,7 +678,9 @@ for (let i = 0; i < 3; i++) {
   scene.add(s);
   tagHot(s, 'resume');
 }
-const resumeMat = new THREE.MeshLambertMaterial({ map: T.resume(CONFIG) }); // matte paper, no glare when held up
+// matte paper, no glare when held up; emissive (0 on the desk) brightens it evenly while held
+const resumeMat = new THREE.MeshLambertMaterial({ map: T.resume(CONFIG), emissive: 0xffffff, emissiveIntensity: 0 });
+resumeMat.emissiveMap = resumeMat.map;
 const sheet = new THREE.Mesh(new THREE.PlaneGeometry(PAPER.w, PAPER.h), resumeMat);
 {
   // two-sided sheet: front shows résumé, back is plain paper
@@ -704,7 +706,11 @@ const sheetRest = { pos: sheet.position.clone(), quat: sheet.quaternion.clone() 
 if (CONFIG.resume.previewImage) {
   new THREE.TextureLoader().load(CONFIG.resume.previewImage, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
     resumeMat.map = t;
+    resumeMat.emissiveMap = t;
     resumeMat.needsUpdate = true;
   });
 }
@@ -1211,7 +1217,27 @@ function hidePanel() {
 // ---------- state machine ----------
 let mode = 'desk';
 let busy = false;
-const inspect = { yaw: 0, pitch: 0, vy: 0, vp: 0, zoom: 1, base: new Q(), pos: new V3(), fwd: new V3(), d: 0.6 };
+const inspect = { yaw: 0, pitch: 0, vy: 0, vp: 0, zoom: 1, base: new Q(), pos: new V3(), fwd: new V3(), up: new V3(), lift: 0, d: 0.6 };
+
+// Screen space kept clear for the UI while something is held up: name tag and menu on top,
+// the info panel at the bottom (taller on phones, where the menu also moves to the bottom).
+function clearArea() {
+  const phone = innerWidth <= 600;
+  const top = phone ? 70 : 84;
+  const bottom = phone ? 300 : 196;
+  return { top, bottom };
+}
+// Distance d that fits a w x h object into the clear area (fill = share of that area it may use),
+// and lift = how far to move it up (world units, along the camera's up) so it sits centred there.
+function fitClear(w, h, fill = 0.9) {
+  const { vHalf, hHalf } = halfAngles();
+  const { top, bottom } = clearArea();
+  const availFrac = Math.max(0.35, (innerHeight - top - bottom) / innerHeight);
+  const d = Math.max(w / (fill * (camera.aspect < 1 ? 0.96 : 0.9)) / 2 / Math.tan(hHalf), h / (fill * availFrac) / 2 / Math.tan(vHalf));
+  const centerPx = top + (innerHeight - top - bottom) / 2;
+  const ndcY = 1 - (2 * centerPx) / innerHeight;
+  return { d, lift: ndcY * d * Math.tan(vHalf) };
+}
 
 function goTo(key) {
   if (busy) return;
@@ -1229,10 +1255,12 @@ function leanIn(key) {
   const m = monitors[key];
   const center = m.center();
   const normal = m.normal();
-  const { vHalf, hHalf } = halfAngles();
-  const fitW = camera.aspect < 1 ? 0.94 : 0.8;
-  const d = Math.max(m.w / fitW / 2 / Math.tan(hHalf), m.h / 0.78 / 2 / Math.tan(vHalf));
-  tweenView(center.clone().addScaledVector(normal, d), center, 1.25, () => {
+  const { d, lift } = fitClear(m.w, m.h, 0.94);
+  // screen-up: perpendicular to the screen normal, pointing world-up
+  const up = new V3(0, 1, 0).addScaledVector(normal, -normal.y).normalize();
+  // move the camera (and where it looks) down so the screen lands in the clear area
+  const look = center.clone().addScaledVector(up, -lift);
+  tweenView(look.clone().addScaledVector(normal, d), look, 1.25, () => {
     busy = false;
     showPanel(key);
   });
@@ -1240,9 +1268,12 @@ function leanIn(key) {
 
 function pickUpResume() {
   const f = baseFrame();
-  const { vHalf, hHalf } = halfAngles();
-  const d = Math.max(PAPER.h / 0.84 / 2 / Math.tan(vHalf), PAPER.w / 0.9 / 2 / Math.tan(hHalf));
-  const end = f.pos.clone().addScaledVector(f.fwd, d);
+  const { d, lift } = fitClear(PAPER.w, PAPER.h, 0.96);
+  const camUp = new V3(0, 1, 0).applyQuaternion(f.quat);
+  const end = f.pos.clone().addScaledVector(f.fwd, d).addScaledVector(camUp, lift);
+  // light the held page evenly, like paper under a lamp (still matte: no specular at all)
+  const glowFrom = resumeMat.emissiveIntensity;
+  tween(1.15, (k) => (resumeMat.emissiveIntensity = glowFrom + (0.55 - glowFrom) * k));
   const start = sheet.position.clone();
   const startQ = sheet.quaternion.clone();
   const ctrl = start.clone().lerp(end, 0.5);
@@ -1266,7 +1297,10 @@ function inspectItem(key) {
   const o = item.obj;
   const f = baseFrame();
   const { vHalf, hHalf } = halfAngles();
-  inspect.d = Math.max(item.w / 0.62 / 2 / Math.tan(hHalf), item.h / 0.66 / 2 / Math.tan(vHalf));
+  const fit = fitClear(item.w, item.h, 0.8);
+  inspect.d = fit.d;
+  inspect.lift = fit.lift;
+  inspect.up.set(0, 1, 0).applyQuaternion(f.quat);
   inspect.base.copy(f.quat);
   inspect.pos.copy(f.pos);
   inspect.fwd.copy(f.fwd);
@@ -1274,7 +1308,7 @@ function inspectItem(key) {
   inspect.zoom = 1;
   const start = o.position.clone();
   const startQ = o.quaternion.clone();
-  const end = f.pos.clone().addScaledVector(f.fwd, inspect.d);
+  const end = f.pos.clone().addScaledVector(f.fwd, inspect.d).addScaledVector(inspect.up, inspect.lift);
   if (item.center) end.sub(item.center.clone().applyQuaternion(f.quat));
   const ctrl = start.clone().lerp(end, 0.5);
   ctrl.z += 0.15;
@@ -1290,9 +1324,7 @@ function inspectItem(key) {
     o.quaternion.slerpQuaternions(startQ, target, k);
   }, () => {
     busy = false;
-    showPanel(key);
-    ui.hint.textContent = 'Drag to rotate. Scroll to zoom. Esc to put it back.';
-    ui.hint.classList.remove('off');
+    showPanel(key); // the panel text carries the drag/zoom instructions; the hint would sit under it
   });
 }
 
@@ -1318,6 +1350,8 @@ function goBack(then) {
     const ctrl = start.clone().lerp(sheetRest.pos, 0.5);
     ctrl.y += 0.18;
     dimTo(0, 0.9);
+    const glowFrom = resumeMat.emissiveIntensity;
+    tween(0.8, (k) => (resumeMat.emissiveIntensity = glowFrom * (1 - k)));
     tween(1.0, (k) => {
       bezier(start, ctrl, sheetRest.pos, k, sheet.position);
       sheet.quaternion.slerpQuaternions(startQ, sheetRest.quat, k);
@@ -1524,7 +1558,7 @@ renderer.setAnimationLoop(() => {
     tmpQ.setFromAxisAngle(yAxis, inspect.yaw);
     tmpQ2.setFromAxisAngle(xAxis, inspect.pitch);
     io.quaternion.copy(inspect.base).multiply(tmpQ2).multiply(tmpQ);
-    const target = inspect.pos.clone().addScaledVector(inspect.fwd, inspect.d * inspect.zoom);
+    const target = inspect.pos.clone().addScaledVector(inspect.fwd, inspect.d * inspect.zoom).addScaledVector(inspect.up, inspect.lift * inspect.zoom);
     const ctr = INSPECTABLE[mode].center;
     if (ctr) target.sub(ctr.clone().applyQuaternion(io.quaternion)); // rotate about the model's middle
     io.position.lerp(target, 1 - Math.exp(-dt * 10));
