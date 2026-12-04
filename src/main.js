@@ -804,19 +804,21 @@ let symbotRig = null;
   // Desk-scale SymBot model on a wooden plinth with an engraved plaque.
   {
     const plinthMat = new THREE.MeshStandardMaterial({ map: T.wood('#8a5a32', 53, [0.25, 0.25]), roughness: 0.45 });
-    const PW = 0.23, PH = 0.026, PD = 0.14;
+    const PW = 0.23, PH = 0.038, PD = 0.14; // tall enough for the three-line plaque
     const plinth = new THREE.Group();
     const block = box(PW, PH, PD, plinthMat, 0.004);
     block.position.y = PH / 2;
     plinth.add(block);
-    const plaqueMat = new THREE.MeshStandardMaterial({ map: T.plaque(['Robotic Applications Engineer', '2025-Present']), metalness: 0.75, roughness: 0.32 });
-    const plate = box(0.15, 0.0195, 0.0016, plaqueMat);
+    const plaqueLines = ['Robotic Applications Engineer', 'Symbotic', '2025-Present'];
+    const plaqueMat = new THREE.MeshStandardMaterial({ map: T.plaque(plaqueLines), metalness: 0.75, roughness: 0.32 });
+    // plate height follows the texture's aspect so the lettering isn't stretched
+    const plate = box(0.15, (0.15 * (110 + (plaqueLines.length - 1) * 52)) / 1024, 0.0016, plaqueMat);
     plate.position.set(0, PH / 2, PD / 2 + 0.0009);
     plinth.add(plate);
     for (const sx of [-1, 1]) {
       const screw = mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.0006, 10), new THREE.MeshStandardMaterial({ color: 0xbfc3c7, metalness: 0.9, roughness: 0.25 }));
       screw.rotation.x = Math.PI / 2;
-      screw.position.set(sx * 0.071, PH / 2, PD / 2 + 0.0018);
+      screw.position.set(sx * 0.071, PH / 2, PD / 2 + 0.0018); // plate side edges, mid-height
       plinth.add(screw);
     }
 

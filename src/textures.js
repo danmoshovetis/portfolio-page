@@ -558,23 +558,24 @@ export function nasaCert(cfg) {
   return tex(c);
 }
 
-// Engraved brushed-silver plaque.
+// Engraved brushed-silver plaque: a title line, then smaller lines underneath.
 export function plaque(lines) {
-  const [c, g] = cv(1024, 160);
-  const base = g.createLinearGradient(0, 0, 1024, 160);
+  const H = 110 + (lines.length - 1) * 52;
+  const [c, g] = cv(1024, H);
+  const base = g.createLinearGradient(0, 0, 1024, H);
   base.addColorStop(0, '#d9dcdf');
   base.addColorStop(0.5, '#f1f2f3');
   base.addColorStop(1, '#c9ccd0');
   g.fillStyle = base;
-  g.fillRect(0, 0, 1024, 160);
+  g.fillRect(0, 0, 1024, H);
   const r = rng(5);
   for (let i = 0; i < 900; i++) {
     g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.05)';
-    g.fillRect(0, r() * 160, 1024, 1);
+    g.fillRect(0, r() * H, 1024, 1);
   }
   g.strokeStyle = 'rgba(0,0,0,0.25)';
   g.lineWidth = 3;
-  g.strokeRect(10, 10, 1004, 140);
+  g.strokeRect(10, 10, 1004, H - 20);
   g.textAlign = 'center';
   const engrave = (t, y, font) => {
     g.font = font;
@@ -583,8 +584,8 @@ export function plaque(lines) {
     g.fillStyle = '#2b2e33';
     g.fillText(t, 512, y);
   };
-  engrave(lines[0], 78, '600 54px "EB Garamond", Georgia, serif');
-  if (lines[1]) engrave(lines[1], 128, '500 34px "EB Garamond", Georgia, serif');
+  engrave(lines[0], 76, '600 54px "EB Garamond", Georgia, serif');
+  lines.slice(1).forEach((l, i) => engrave(l, 76 + 50 * (i + 1), '500 36px "EB Garamond", Georgia, serif'));
   g.textAlign = 'left';
   return tex(c);
 }
