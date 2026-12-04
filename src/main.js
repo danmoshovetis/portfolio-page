@@ -155,8 +155,8 @@ scene.add(skirting);
 
 // ---------- interactive registry ----------
 const hotMeshes = [];
-const hover = { github: 0, linkedin: 0, resume: 0, degree: 0, nasa: 0 };
-const LABELS = { github: 'GitHub', linkedin: 'LinkedIn', resume: 'Résumé', degree: 'Degree', nasa: 'NASA internship' };
+const hover = { github: 0, linkedin: 0, resume: 0, degree: 0, nasa: 0, symbot: 0 };
+const LABELS = { github: 'GitHub', linkedin: 'LinkedIn', resume: 'Résumé', degree: 'Degree', nasa: 'NASA internship', symbot: 'SymBot' };
 // Objects that fly up to the camera and can be rotated: { obj, w, h, rest: { pos, quat }, hoverFx(h) }
 const INSPECTABLE = {};
 const tagHot = (obj, key) => obj.traverse((o) => { if (o.isMesh) { o.userData.hot = key; hotMeshes.push(o); } });
@@ -786,6 +786,7 @@ INSPECTABLE.degree = {
 // ---------- furniture for future objects ----------
 // Surfaces other code can place things on: { y: top surface height, x: [min, max], z: centre }.
 const SURFACES = {};
+let symbotRig = null;
 {
   const darkWood = new THREE.MeshStandardMaterial({ map: T.wood('#3a2416', 41, [0.6, 0.4]), roughness: 0.55 });
 
@@ -819,64 +820,101 @@ const SURFACES = {};
       plinth.add(screw);
     }
 
-    // The bot: x = length (front at +x), z = width, y = up.
+    // SymBot, current generation: green hood at the front (+x), smaller green cover at the rear,
+    // aluminum lift masts at both ends of an open bay, telescoping extension arms with fingers,
+    // and big copper-tired drive wheels. x = length, z = width, y = up.
     const bot = new THREE.Group();
-    const green = new THREE.MeshStandardMaterial({ color: 0x5cb63a, roughness: 0.4, metalness: 0.1 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.55, metalness: 0.3 });
-    const BL = 0.17, BWd = 0.105, WR = 0.011;
-    const chassis = box(BL, 0.03, BWd, green, 0.006);
-    chassis.position.y = WR + 0.013;
-    bot.add(chassis);
-    // open case deck between the transfer arms
-    const deck = box(BL - 0.03, 0.003, BWd - 0.026, dark);
-    deck.position.y = WR + 0.0295;
-    bot.add(deck);
+    const green = new THREE.MeshStandardMaterial({ color: 0x4fae2e, roughness: 0.38, metalness: 0.05 });
+    const alu = new THREE.MeshStandardMaterial({ color: 0xc9ccd1, metalness: 0.85, roughness: 0.28 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: 0.6, metalness: 0.2 });
+    const BLEN = 0.2, BW2 = 0.078, FRONT = 0.1, REAR = -0.1;
+    const add = (o, x, y, z) => { o.position.set(x, y, z); bot.add(o); return o; };
+
+    // chassis rails and the retracted-finger "fence" along both sides of the bay
     for (const sz of [-1, 1]) {
-      // side transfer arms with fingers at each end
-      const arm = box(BL - 0.012, 0.012, 0.008, new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.5, roughness: 0.4 }), 0.002);
-      arm.position.set(0, WR + 0.033, sz * (BWd / 2 - 0.006));
-      bot.add(arm);
-      for (const sx of [-1, 1]) {
-        const finger = box(0.004, 0.01, 0.012, dark);
-        finger.position.set(sx * (BL / 2 - 0.012), WR + 0.04, sz * (BWd / 2 - 0.014));
-        bot.add(finger);
+      add(box(BLEN - 0.01, 0.007, 0.006, alu, 0.001), 0, 0.009, sz * BW2 / 2);
+      for (let i = 0; i < 7; i++) add(box(0.007, 0.006, 0.004, alu), -0.06 + i * 0.014, 0.015, sz * (BW2 / 2 + 0.001));
+    }
+    // front hood
+    const hood = add(box(0.062, 0.09, BW2 + 0.012, green, 0.02), FRONT - 0.031, 0.05, 0);
+    hood.scale.y = 1;
+    const faceZ = 0;
+    for (const sz of [-1, 1]) {
+      // headlight grilles with LEDs
+      add(box(0.004, 0.014, 0.024, dark, 0.002), FRONT + 0.0005, 0.046, sz * 0.022);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.003, 10, 8), new THREE.MeshBasicMaterial({ color: 0xeaf6ff }));
+      add(led, FRONT + 0.002, 0.046, sz * 0.016);
+      // side vent
+      add(box(0.024, 0.012, 0.003, dark, 0.002), FRONT - 0.03, 0.055, sz * (BW2 / 2 + 0.0065));
+    }
+    add(new THREE.Mesh(new THREE.SphereGeometry(0.0028, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffa040 })), FRONT - 0.003, 0.078, 0.026);
+    add(box(0.003, 0.008, 0.018, new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.5 })), FRONT + 0.0005, 0.031, faceZ);
+    // rear cover
+    add(box(0.03, 0.062, BW2 + 0.008, green, 0.012), REAR + 0.015, 0.037, 0);
+    // drive wheels (copper tire, silver hub) near the front, small casters at the rear
+    for (const sz of [-1, 1]) {
+      const tire = mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.008, 28), new THREE.MeshStandardMaterial({ color: 0xc8763c, roughness: 0.55 }));
+      tire.rotation.x = Math.PI / 2;
+      add(tire, FRONT - 0.05, 0.019, sz * (BW2 / 2 + 0.006));
+      const hub = mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.0085, 28), new THREE.MeshStandardMaterial({ color: 0xdfe2e6, metalness: 0.85, roughness: 0.22 }));
+      hub.rotation.x = Math.PI / 2;
+      add(hub, FRONT - 0.05, 0.019, sz * (BW2 / 2 + 0.0062));
+      const cap = mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.009, 12), dark);
+      cap.rotation.x = Math.PI / 2;
+      add(cap, FRONT - 0.05, 0.019, sz * (BW2 / 2 + 0.0064));
+      const caster = mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.005, 16), dark);
+      caster.rotation.x = Math.PI / 2;
+      add(caster, REAR + 0.012, 0.007, sz * (BW2 / 2 - 0.004));
+    }
+    // lift masts: two aluminum uprights per end, a top crossbar, a carriage plate, and a cable carrier
+    const MAST_H = 0.118;
+    for (const mx of [FRONT - 0.068, REAR + 0.036]) {
+      for (const sz of [-1, 1]) {
+        add(box(0.008, MAST_H, 0.006, alu, 0.001), mx, 0.012 + MAST_H / 2, sz * (BW2 / 2 - 0.004));
       }
-      // wheels (front ones are the powered casters)
-      for (const sx of [-1, 1]) {
-        const wheel = mesh(new THREE.CylinderGeometry(WR, WR, 0.009, 20), new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.8 }));
-        wheel.rotation.x = Math.PI / 2;
-        wheel.position.set(sx * (BL / 2 - 0.028), WR, sz * (BWd / 2 - 0.002));
-        bot.add(wheel);
-        const hub = mesh(new THREE.CylinderGeometry(WR * 0.45, WR * 0.45, 0.0095, 12), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.8, roughness: 0.3 }));
-        hub.rotation.x = Math.PI / 2;
-        hub.position.copy(wheel.position);
-        bot.add(hub);
-      }
+      add(box(0.009, 0.006, BW2, alu, 0.001), mx, 0.012 + MAST_H, 0);
+      const chainCurve = new THREE.CatmullRomCurve3([
+        new V3(mx - 0.008, 0.03, BW2 / 2 + 0.002),
+        new V3(mx - 0.009, 0.1, BW2 / 2 + 0.002),
+        new V3(mx - 0.003, 0.124, BW2 / 2 + 0.002),
+        new V3(mx + 0.006, 0.112, BW2 / 2 + 0.002),
+        new V3(mx + 0.007, 0.07, BW2 / 2 + 0.002),
+      ]);
+      bot.add(mesh(new THREE.TubeGeometry(chainCurve, 30, 0.0028, 6, false), dark));
     }
-    // bumpers, front sensor bar with status lights
-    for (const sx of [-1, 1]) {
-      const bumper = box(0.006, 0.02, BWd - 0.01, dark, 0.002);
-      bumper.position.set(sx * (BL / 2 + 0.002), WR + 0.01, 0);
-      bot.add(bumper);
+
+    // Lift carriage (moves up) carrying the slats, the extension arms and the case.
+    const lift = new THREE.Group();
+    bot.add(lift);
+    for (const sx of [-0.05, -0.016, 0.018]) {
+      const slat = box(0.006, 0.004, BW2 - 0.012, alu);
+      slat.position.set(sx, 0.016, 0);
+      lift.add(slat);
     }
-    const sensor = box(0.004, 0.008, 0.05, new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.2, metalness: 0.4 }));
-    sensor.position.set(BL / 2 + 0.006, WR + 0.012, 0);
-    bot.add(sensor);
-    for (const sz of [-0.035, 0.035]) {
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 10, 8), new THREE.MeshBasicMaterial({ color: 0x7fd4ff }));
-      led.position.set(BL / 2 + 0.0055, WR + 0.012, sz);
-      bot.add(led);
+    const carriageBar = box(0.1, 0.006, 0.006, dark, 0.001);
+    carriageBar.position.set(-0.016, 0.02, 0);
+    lift.add(carriageBar);
+    // Extension arms (telescope sideways toward +z) with black fingers at the tips.
+    const reach = new THREE.Group();
+    lift.add(reach);
+    for (const ax of [-0.05, -0.016, 0.018]) {
+      const outer = box(0.005, 0.005, BW2 - 0.006, alu, 0.001);
+      outer.position.set(ax, 0.021, 0);
+      lift.add(outer);
+      const inner = box(0.0036, 0.0036, BW2 - 0.01, new THREE.MeshStandardMaterial({ color: 0xe4e6e9, metalness: 0.9, roughness: 0.2 }));
+      inner.position.set(ax, 0.021, 0);
+      reach.add(inner);
+      const finger = box(0.006, 0.012, 0.003, dark, 0.001);
+      finger.position.set(ax, 0.026, BW2 / 2 - 0.004);
+      reach.add(finger);
     }
-    const status = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.0015, 0.004), new THREE.MeshBasicMaterial({ color: 0x9cff7a }));
-    status.position.set(BL / 2 - 0.02, WR + 0.0285, 0);
-    bot.add(status);
-    // a tiny cardboard case riding on the deck
-    const cargo = box(0.06, 0.04, 0.055, new THREE.MeshStandardMaterial({ color: 0xb98a55, roughness: 0.9 }), 0.002);
-    cargo.position.set(-0.01, WR + 0.051, 0);
-    bot.add(cargo);
+    const cargo = box(0.06, 0.036, 0.05, new THREE.MeshStandardMaterial({ color: 0xb98a55, roughness: 0.9 }), 0.002);
+    cargo.position.set(-0.016, 0.042, 0);
+    lift.add(cargo);
     const tape = box(0.061, 0.0012, 0.012, new THREE.MeshStandardMaterial({ color: 0xc9a26b, roughness: 0.6 }));
-    tape.position.set(-0.01, WR + 0.0715, 0);
-    bot.add(tape);
+    tape.position.set(-0.016, 0.0606, 0);
+    lift.add(tape);
+    symbotRig = { lift, reach, BW2 };
 
     bot.position.y = PH;
     bot.rotation.y = 0.18; // angled for a 3/4 view while staying on the plinth
@@ -884,6 +922,11 @@ const SURFACES = {};
     plinth.position.set(SX, SY, WALL_Z + SD / 2 + 0.005);
     plinth.rotation.y = -0.12;
     scene.add(plinth);
+    tagHot(plinth, 'symbot');
+    INSPECTABLE.symbot = {
+      obj: plinth, w: 0.24, h: 0.17, rest: { pos: plinth.position.clone(), quat: plinth.quaternion.clone() },
+      hoverFx: (h, o, q) => { o.position.y += 0.012 * h; o.quaternion.multiply(q.setFromAxisAngle(new V3(0, 1, 0), 0.12 * h)); },
+    };
   }
 
   // Slim bookshelf standing to the left of the desk, against the wall.
@@ -1108,6 +1151,11 @@ const PANELS = {
     sub: `${CONFIG.degree.school}. Drag to rotate, scroll to zoom.`,
     href: CONFIG.degree.link || CONFIG.degree.image || '',
     cta: CONFIG.degree.link ? 'View verified credential' : 'Open full image',
+  }),
+  symbot: () => ({
+    title: 'SymBot',
+    sub: 'Robotics Applications Engineer at Symbotic since September 2025. Drag to rotate, scroll to zoom.',
+    href: '',
   }),
   nasa: () => ({
     title: CONFIG.nasaCert.title,
@@ -1454,6 +1502,16 @@ renderer.setAnimationLoop(() => {
   }
 
   if (!reduceMotion) for (const r of pcFans) r.rotation.z += dt * 9;
+  if (symbotRig) {
+    const active = mode === 'symbot' && !busy && !reduceMotion;
+    symbotRig.phase = active ? (symbotRig.phase || 0) + dt : 0;
+    // a 6-second cycle: lift up, arms reach out, arms retract, lift down
+    const ph = (symbotRig.phase % 6) / 6;
+    const lift = active ? Math.sin(Math.min(1, ph * 2) * Math.PI) * 0.04 : 0;
+    const reach = active ? Math.max(0, Math.sin(ph * Math.PI * 2)) * symbotRig.BW2 * 0.55 : 0;
+    symbotRig.lift.position.y += (lift - symbotRig.lift.position.y) * (1 - Math.exp(-dt * 8));
+    symbotRig.reach.position.z += (reach - symbotRig.reach.position.z) * (1 - Math.exp(-dt * 8));
+  }
 
   let moving = tweens.length > 0 || mode !== 'desk';
   for (const k in hover) if (hover[k] > 0.002 && hover[k] < 0.998) moving = true;
